@@ -1,6 +1,6 @@
 # WORDBRASIL
 
-Simulador de vida em mundo aberto inspirado no Brasil. Este repositório contém a **primeira versão jogável (v0.1)**, feita para rodar direto no navegador com WebGL.
+Simulador de vida em mundo aberto inspirado no Brasil. Este repositório contém a **demo jogável (v0.2)**, feita para rodar direto no navegador com WebGL, agora com uma passada forte de **gráficos realistas**.
 
 > **Jogue agora:** https://santosisabelle22-wq.github.io/wordbrasil/
 
@@ -13,6 +13,21 @@ O ambiente de desenvolvimento usado para construir esta versão não tem Unreal 
 Para entregar algo **funcional e jogável de verdade**, sem depender de instalação pesada, a base foi feita em **Three.js (WebGL)** com módulos ES e **sem etapa de build**. A arquitetura é separada por sistemas, então o projeto pode crescer e, se você instalar a UE5 depois, servir de referência de regras de jogo, economia, necessidades e nível de cidade.
 
 ---
+
+## Gráficos realistas (v0.2)
+
+A parte visual foi refeita para ficar o mais próximo possível de "vida real" dentro das limitações de gráficos procedurais (sem texturas ou modelos externos):
+
+- **Iluminação por ambiente (IBL):** reflexos reais de céu e sol em vidros, carros, água e asfalto molhado.
+- **Pós-processamento:** oclusão ambiente (GTAO), bloom, tone mapping ACES, SMAA e **graduação de cor cinematográfica** (contraste, saturação, sombras frias, luzes quentes, vinheta e grão de filme).
+- **Céu atmosférico:** brilho e halo do sol, lua com halo, névoa no horizonte e nuvens que mudam com a chuva.
+- **Chuva realista:** asfalto molhado e reflexivo, poças com ondulação animada, calçadas e guias escurecidas pela água.
+- **Materiais:** mapas de relevo (bump) em asfalto, calçada, concreto, areia e grama; maior nitidez (anisotropia) nas texturas.
+- **Cidade detalhada:** meios-fios, tampas de bueiro, postes de energia com fios, ar-condicionado nas fachadas, caixas d'água, carros estacionados com colisão.
+- **Carros:** carroceria arredondada com pintura *clearcoat*, vidros escuros, rodas texturizadas, faróis e lanternas que acendem à noite e feixe de luz no chão.
+- **Personagens:** rosto com olhos, sobrancelhas, nariz, boca, orelhas, cinto e sapatos mais detalhados.
+- **Mar:** ondas com relevo animado e faixa de espuma na beira da praia.
+- **Qualidade adaptativa:** se o computador não segurar o ritmo, o jogo reduz efeitos automaticamente para manter a jogabilidade.
 
 ## O que já funciona (v0.1)
 
@@ -83,6 +98,8 @@ src/
     city.js                cidade, apartamento, lojas, praia e mobiliário urbano
     sky.js                 ciclo de dia/noite, sol, lua, estrelas e nuvens
     weather.js             chuva e ciclo de clima
+    environment.js         mapa de ambiente/reflexos (IBL) gerado em tempo real
+    postfx.js              GTAO, bloom, graduação de cor, SMAA e qualidade adaptativa
     textures.js            texturas procedurais em canvas (sem assets externos)
 docs/
   ROADMAP.md               próximas etapas planejadas

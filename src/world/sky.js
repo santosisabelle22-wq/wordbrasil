@@ -2,23 +2,40 @@ import * as THREE from 'three';
 import { clamp, lerp, rand } from '../utils.js';
 
 const SKY_VERT = /* glsl */ `
-  varying vec3 vWorldPosition;
+  varying vec3 vDir;
   void main() {
-    vec4 worldPosition = modelMatrix * vec4(position, 1.0);
-    vWorldPosition = worldPosition.xyz;
+    vDir = normalize(position);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
 
 const SKY_FRAG = /* glsl */ `
-  varying vec3 vWorldPosition;
+  varying vec3 vDir;
   uniform vec3 topColor;
   uniform vec3 bottomColor;
+  uniform vec3 sunColor;
+  uniform vec3 hazeColor;
+  uniform vec3 sunDirection;
   uniform float exponent;
+  uniform float glowStrength;
+  uniform float hazeStrength;
   void main() {
-    float h = normalize(vWorldPosition).y;
-    float t = pow(max(h, 0.0), exponent);
-    gl_FragColor = vec4(mix(bottomColor, topColor, t), 1.0);
+    vec3 dir = normalize(vDir);
+    float t = pow(max(dir.y, 0.0), exponent);
+    vec3 col = mix(bottomColor, topColor, t);
+
+    // brilho do sol: núcleo forte + halo largo
+    float sd = max(dot(dir, sunDirection), 0.0);
+    float core = pow(sd, 1500.0);
+    float halo = pow(sd, 90.0);
+    float wide = pow(sd, 7.0);
+    col += sunColor * (core * 2.4 + halo * 0.55 + wide * 0.18) * glowStrength;
+
+    // névoa quente no horizonte
+    float haze = exp(-max(dir.y, 0.0) * 6.0);
+    col = mix(col, hazeColor, haze * hazeStrength);
+
+    gl_FragColor = vec4(col, 1.0);
   }
 `;
 
@@ -40,10 +57,16 @@ export class WorldSky {
     this.time = 7.5;
 
     // Domo de céu
+    this.sunDir = new THREE.Vector3(0.4, 0.7, 0.3).normalize();
     this.skyUniforms = {
       topColor: { value: DAY_TOP.clone() },
       bottomColor: { value: DAY_BOTTOM.clone() },
       exponent: { value: 0.72 },
+      sunColor: { value: new THREE.Color('#fff0c4') },
+      hazeColor: { value: new THREE.Color('#ffbe7d') },
+      sunDirection: { value: this.sunDir.clone() },
+      glowStrength: { value: 1 },
+      hazeStrength: { value: 0.32 },
     };
     this.dome = new THREE.Mesh(
       new THREE.SphereGeometry(560, 32, 18),
@@ -164,6 +187,7 @@ export class WorldSky {
     const az = ((hour - 6) / 12) * Math.PI;
     const elev = Math.sin(az);
     const sunDir = new THREE.Vector3(Math.cos(az), Math.max(elev, -0.35), 0.38).normalize();
+    this.sunDir.copy(sunDir);
 
     const dayW = clamp((elev + 0.12) / 0.5, 0, 1);
     const sunsetW = 1 - clamp(Math.abs(elev) / 0.32, 0, 1);
@@ -205,6 +229,19 @@ export class WorldSky {
     this.sun.color.copy(sunColor);
     this.sun.intensity = clamp(elev * 3.2, 0, 2.8) * (1 - this.rain * 0.55);
     this.sun.castShadow = elev > 0.02;
+
+    // brilho atmosférico no domo (sol de dia, lua à noite)
+    const nightGlow = elev < -0.05;
+    this.skyUniforms.sunDirection.value.copy(nightGlow ? moonDir : sunDir);
+    if (nightGlow) {
+      this.skyUniforms.sunColor.value.setRGB(0.62, 0.72, 0.95);
+      this.skyUniforms.glowStrength.value = 0.22 * (1 - this.rain * 0.9);
+    } else {
+      this.skyUniforms.sunColor.value.copy(sunColor).lerp(new THREE.Color(0xffd39a), sunsetW * 0.65);
+      this.skyUniforms.glowStrength.value = clamp(elev * 4.2 + 0.4, 0.1, 1.7) * (1 - this.rain * 0.82);
+    }
+    this.skyUniforms.hazeColor.value.copy(bottom).lerp(new THREE.Color(0xffb877), 0.45 + sunsetW * 0.4);
+    this.skyUniforms.hazeStrength.value = 0.26 + sunsetW * 0.5 + this.rain * 0.4;
 
     this.moon.position.copy(playerPos).addScaledVector(moonDir, 120);
     this.moon.target.position.copy(playerPos);

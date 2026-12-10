@@ -3,6 +3,8 @@ import { CONFIG } from '../config.js';
 import { clamp, damp, formatClock, money as fmtMoney, wait } from '../utils.js';
 import { WorldSky } from '../world/sky.js';
 import { Weather } from '../world/weather.js';
+import { Environment } from '../world/environment.js';
+import { createPostFX } from '../world/postfx.js';
 import { buildCity } from '../world/city.js';
 import { Player } from '../entities/player.js';
 import { NPC } from '../entities/npc.js';
@@ -45,6 +47,9 @@ export class Game {
     this.lastMouseX = 0;
     this.lastMouseY = 0;
     this.lastFrame = performance.now();
+    this.fx = null;
+    this.env = null;
+    this.lastWet = -1;
   }
 
   async init() {
@@ -67,6 +72,7 @@ export class Game {
 
     this.sky = new WorldSky(this.scene);
     this.weather = new Weather(this.scene);
+    this.env = new Environment(this.renderer, this.scene);
 
     await new Promise((r) => requestAnimationFrame(r));
     this.city = buildCity(this.scene);
@@ -120,11 +126,13 @@ export class Game {
 
     this.raycaster = new THREE.Raycaster();
     this.raycaster.far = 20;
+    this.fx = await createPostFX(this.renderer, this.scene, this.camera);
 
     // posição inicial da câmera
     this.snapCamera();
     this.sky.update(0.016, this.state.time, this.player.position, this.camera);
-    this.renderer.render(this.scene, this.camera);
+    this.env.update(this.state.time, this.sky.nightFactor, 0, this.sky.sunDir, this.sky.sun.color);
+    this.renderFrame(0.016);
 
     this.bindEvents();
     this.ui.showStart(this.hasSave());
@@ -302,6 +310,7 @@ export class Game {
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+    if (this.fx) this.fx.setSize(window.innerWidth, window.innerHeight);
   }
 
   // ---------- fluxo de jogo ----------
@@ -694,8 +703,13 @@ export class Game {
     const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
     this.update(dt);
-    this.renderer.render(this.scene, this.camera);
+    this.renderFrame(dt);
   };
+
+  renderFrame(dt) {
+    if (this.fx) this.fx.render(dt);
+    else this.renderer.render(this.scene, this.camera);
+  }
 
   update(dt) {
     if (!this.state) return;
@@ -713,6 +727,9 @@ export class Game {
 
     this.updateCamera(dt);
     this.sky.update(dt, this.state.time, this.player.position, this.camera);
+    this.env.update(this.state.time, this.sky.nightFactor, this.weather.intensity, this.sky.sunDir, this.sky.sun.color);
+    this.updateWeatherLook(dt);
+    if (this.fx) this.fx.tick(dt);
 
     const night = this.sky.nightFactor;
     if (Math.abs(night - this.lastNight) > 0.01) {
@@ -729,6 +746,41 @@ export class Game {
     if (this.hudTimer > 0.2) {
       this.hudTimer = 0;
       this.syncHud(true);
+    }
+  }
+
+  updateWeatherLook(dt) {
+    const wet = this.weather.intensity;
+    if (Math.abs(wet - this.lastWet) > 0.004) {
+      this.lastWet = wet;
+      if (this.city.roadMats) {
+        for (const mat of this.city.roadMats) {
+          mat.roughness = 0.96 - 0.72 * wet;
+          mat.envMapIntensity = 0.35 + 1.45 * wet;
+          mat.color.setScalar(1 - 0.4 * wet);
+        }
+      }
+      if (this.city.puddleMat) {
+        this.city.puddleMat.opacity = 0.92 * wet;
+        if (this.city.puddles) this.city.puddles.visible = wet > 0.015;
+      }
+      if (this.city.curbMat) this.city.curbMat.roughness = 0.9 - 0.45 * wet;
+      if (this.city.sidewalkMat) this.city.sidewalkMat.roughness = 0.95 - 0.5 * wet;
+    }
+
+    // ondas do mar
+    if (this.city.waterBump) {
+      this.city.waterBump.offset.x += dt * 0.013;
+      this.city.waterBump.offset.y += dt * 0.008;
+    }
+    // ondulação das poças na chuva
+    if (this.city.puddleBump) {
+      this.city.puddleBump.offset.x += dt * 0.05;
+      this.city.puddleBump.offset.y += dt * 0.032;
+    }
+    if (this.city.foamTex) {
+      this.city.foamTex.offset.y -= dt * 0.02;
+      if (this.city.foamMat) this.city.foamMat.opacity = 0.6 + Math.sin(performance.now() * 0.0012) * 0.12;
     }
   }
 

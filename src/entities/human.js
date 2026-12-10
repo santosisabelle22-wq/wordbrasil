@@ -32,19 +32,65 @@ export function createHuman(opts = {}) {
   hips.scale.z = 0.8;
   group.add(hips);
 
+  // cinto
+  const belt = new THREE.Mesh(
+    new THREE.TorusGeometry(0.204, 0.024, 6, 18),
+    new THREE.MeshStandardMaterial({ color: 0x2a2018, roughness: 0.7, metalness: 0.2 })
+  );
+  belt.position.y = 0.985;
+  belt.rotation.x = Math.PI / 2;
+  belt.scale.z = 0.82;
+  group.add(belt);
+
   // pescoço + cabeça
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.1, 8), skinMat);
   neck.position.y = 1.56;
   group.add(neck);
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.155, 14, 12), skinMat);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.155, 18, 14), skinMat);
   head.position.y = 1.68;
-  head.scale.z = 0.95;
+  head.scale.z = 0.94;
   group.add(head);
 
-  const hairMesh = new THREE.Mesh(new THREE.SphereGeometry(0.163, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), hairMat);
-  hairMesh.position.y = 1.705;
+  // traços do rosto (filhos da cabeça, acompanham a animação)
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 6), skinMat);
+  nose.position.set(0, 0.0, 0.148);
+  nose.scale.set(0.85, 1.25, 1);
+  head.add(nose);
+
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.012, 0.012), new THREE.MeshStandardMaterial({ color: 0x6b3a30, roughness: 0.7 }));
+  mouth.position.set(0, -0.058, 0.142);
+  head.add(mouth);
+
+  const browMat = new THREE.MeshStandardMaterial({ color: 0x221610, roughness: 0.95 });
+  for (const dx of [-0.058, 0.058]) {
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.013, 0.016), browMat);
+    brow.position.set(dx, 0.042, 0.14);
+    brow.rotation.z = dx < 0 ? 0.08 : -0.08;
+    head.add(brow);
+  }
+
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 6), skinMat);
+    ear.position.set(side * 0.15, 0.0, -0.005);
+    ear.scale.set(0.55, 0.9, 0.7);
+    head.add(ear);
+  }
+
+  const hairMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(0.164, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.42),
+    hairMat
+  );
+  hairMesh.position.y = 1.732;
   group.add(hairMesh);
+
+  // nuca e laterais do cabelo
+  const backHair = new THREE.Mesh(
+    new THREE.SphereGeometry(0.167, 16, 12, Math.PI * 0.52, Math.PI * 0.96, 0, Math.PI * 0.7),
+    hairMat
+  );
+  backHair.position.y = 1.69;
+  group.add(backHair);
 
   if (longHair) {
     const back = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.26, 3, 8), hairMat);
@@ -56,8 +102,8 @@ export function createHuman(opts = {}) {
   // olhos
   const eyeMat = new THREE.MeshStandardMaterial({ color: 0x171310, roughness: 0.3 });
   for (const dx of [-0.055, 0.055]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), eyeMat);
-    eye.position.set(dx, 1.695, 0.14);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.019, 8, 6), eyeMat);
+    eye.position.set(dx, 1.697, 0.147);
     group.add(eye);
   }
 
@@ -98,6 +144,10 @@ export function createHuman(opts = {}) {
     const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.1, 0.27), shoeMat);
     shoe.position.set(0, -0.63, 0.05);
     pivot.add(shoe);
+    const toe = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), shoeMat);
+    toe.position.set(0, -0.66, 0.17);
+    toe.scale.set(1.0, 0.62, 1.1);
+    pivot.add(toe);
     group.add(pivot);
     legs.push(pivot);
   }

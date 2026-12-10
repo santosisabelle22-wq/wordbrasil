@@ -11,8 +11,48 @@ export function canvasTexture(w, h, draw, repeat) {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   if (repeat) tex.repeat.set(repeat[0], repeat[1]);
+  return tex;
+}
+
+// Mapa de relevo (bump) em tons de cinza, usado para dar textura à superfície
+// de asfalto, concreto, calçada e areia. Fica em espaço linear (não é cor).
+export function surfaceBumpTexture(seed = 0) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 4200; i++) {
+    const v = Math.floor(rand(70, 186)) + seed;
+    ctx.fillStyle = `rgba(${v},${v},${v},${rand(0.15, 0.6)})`;
+    const r = rand(0.6, 3.2);
+    ctx.beginPath();
+    ctx.arc(rand(0, 256), rand(0, 256), r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // pequenas fissuras
+  for (let i = 0; i < 14; i++) {
+    ctx.strokeStyle = `rgba(60,60,60,${rand(0.2, 0.5)})`;
+    ctx.lineWidth = rand(0.6, 1.6);
+    ctx.beginPath();
+    let x = rand(0, 256);
+    let y = rand(0, 256);
+    ctx.moveTo(x, y);
+    for (let k = 0; k < 4; k++) {
+      x += rand(-22, 22);
+      y += rand(-22, 22);
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -402,4 +442,47 @@ export function posterTexture(title, color = '#1d7a57') {
     ctx.fillStyle = 'rgba(255,255,255,0.65)';
     ctx.fillText('WORDBRASIL', w / 2, h * 0.78);
   });
+}
+
+// Ondulação do mar (usada como bumpMap animado)
+export function waterTexture() {
+  return canvasTexture(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) {
+      const y = rand(0, h);
+      const amp = rand(2, 9);
+      const light = rand() < 0.5;
+      ctx.strokeStyle = light
+        ? `rgba(255,255,255,${rand(0.05, 0.16)})`
+        : `rgba(0,0,0,${rand(0.04, 0.14)})`;
+      ctx.lineWidth = rand(1, 3.5);
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      for (let x = 0; x <= w; x += 16) {
+        ctx.lineTo(x, y + Math.sin((x / w) * Math.PI * rand(2, 5)) * amp + rand(-2, 2));
+      }
+      ctx.stroke();
+    }
+    noise(ctx, w, h, 2500, 0.06);
+  }, [1, 1]);
+}
+
+// Faixa de espuma da beira do mar
+export function foamTexture() {
+  return canvasTexture(256, 128, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, 'rgba(255,255,255,0)');
+    g.addColorStop(0.55, 'rgba(255,255,255,0.75)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 40; i++) {
+      ctx.fillStyle = `rgba(255,255,255,${rand(0.15, 0.5)})`;
+      ctx.beginPath();
+      ctx.ellipse(rand(0, w), rand(h * 0.35, h * 0.7), rand(6, 26), rand(1, 4), 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }, [1, 1]);
 }
