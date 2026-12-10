@@ -69,4 +69,5 @@ export const BLOCK_TYPES = {
   '4,4': 'cinema',
   '4,2': 'gym',
   '2,2': 'square',
+  '5,3': 'police',
 };

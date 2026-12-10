@@ -31,7 +31,7 @@
   <div id="start" class="screen start hidden">
     <div class="start-glow"></div>
     <header class="start-head">
-      <span class="chip">DEMO JOGÁVEL · v0.3 · CASAS E BENS</span>
+      <span class="chip">DEMO JOGÁVEL · v0.4 · ROUBO E CADEIA</span>
       <h1>WORD<span>BRASIL</span></h1>
       <p class="tagline">Viva sua própria história numa cidade brasileira.</p>
       <p class="start-copy">
@@ -65,6 +65,7 @@
           <li>NPCs, trânsito, bicicleta, dia e noite</li>
           <li>Fome, sede, sono e higiene</li>
           <li>Trabalho, dinheiro e compras</li>
+          <li>Roubo em casas, procurado e cadeia</li>
         </ul>
       </div>
     </div>
@@ -82,6 +83,14 @@
     <div class="hud-clock" id="clock">07:30</div>
 
     <div class="hud-money"><span>R$</span><b id="money">120</b></div>
+
+    <div class="hud-wanted hidden" id="wanted">
+      <span>🚨 PROCURADO</span><b id="wanted-val">0%</b>
+    </div>
+
+    <div class="hud-jail hidden" id="jail">
+      <span>🚓 CADEIA</span><b id="jail-time">15s</b>
+    </div>
 
     <div class="hud-map">
       <canvas id="minimap" width="200" height="200"></canvas>
@@ -196,6 +205,8 @@
             <li>Dormir na cama restaura o sono.</li>
             <li>A bicicleta te leva mais rápido pela cidade.</li>
             <li>Converse com os moradores: cada um tem sua história.</li>
+            <li>Roubar bens nas casas aumenta o nível de procurado.</li>
+            <li>Ao chegar a 100% de procurado, a polícia te leva para a cadeia.</li>
           </ul>
         </div>
       </div>

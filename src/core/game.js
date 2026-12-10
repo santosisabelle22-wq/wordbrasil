@@ -7,6 +7,7 @@ import { Environment } from '../world/environment.js';
 import { createPostFX } from '../world/postfx.js';
 import { buildCity } from '../world/city.js';
 import { buildInterior } from '../world/interior.js';
+import { buildJail } from '../world/jail.js';
 import { Player } from '../entities/player.js';
 import { NPC } from '../entities/npc.js';
 import { Traffic } from '../entities/traffic.js';
@@ -53,6 +54,10 @@ export class Game {
     this.lastWet = -1;
     this.inside = false;
     this.lastOutdoor = null;
+    this.jailed = false;
+    this.jailRemaining = 0;
+    this.arrestTimer = null;
+    this.policeT = 0;
   }
 
   async init() {
@@ -82,6 +87,7 @@ export class Game {
     await new Promise((r) => requestAnimationFrame(r));
 
     this.interior = buildInterior(this.scene);
+    this.jail = buildJail(this.scene);
 
     this.player = new Player(this.scene, this.city.spawn);
     this.player.facing = 0;
@@ -155,6 +161,7 @@ export class Game {
       shirt: '#2f7a55',
       talks: {},
       loot: {},
+      wanted: 0,
     };
   }
 
@@ -328,6 +335,7 @@ export class Game {
     this.running = true;
     this.lowWarn = {};
     this.exitHouse(true);
+    this.resetJail();
     this.player.floorY = 0.07;
     this.player.teleport(this.city.spawn.x, this.city.spawn.y, this.city.spawn.z);
     this.player.facing = 0;
@@ -370,7 +378,7 @@ export class Game {
 
   save() {
     if (!this.state) return;
-    const inside = this.inside && this.lastOutdoor;
+    const inside = (this.inside || this.jailed) && this.lastOutdoor;
     const pos = inside ? this.lastOutdoor : this.player.position;
     const data = {
       v: 1,
@@ -406,6 +414,8 @@ export class Game {
     this.inside = false;
     this.lastOutdoor = null;
     this.interior.close();
+    this.jail.close();
+    this.resetJail();
     this.player.floorY = 0.07;
     this.state = this.defaultState();
     this.state.money = Number.isFinite(s.money) ? s.money : CONFIG.start.money;
@@ -419,6 +429,7 @@ export class Game {
     if (s.cooldowns && typeof s.cooldowns === 'object') this.state.cooldowns = s.cooldowns;
     if (s.talks) this.state.talks = s.talks;
     if (s.loot && typeof s.loot === 'object') this.state.loot = s.loot;
+    if (Number.isFinite(s.wanted)) this.state.wanted = clamp(s.wanted, 0, 100);
     if (s.shirt) {
       this.state.shirt = s.shirt;
       this.player.setShirt(s.shirt);
@@ -467,6 +478,7 @@ export class Game {
     this.ui.setClock(this.state.time, this.state.day);
     this.ui.setMoney(this.state.money);
     this.ui.setNeeds(this.state.needs);
+    this.ui.setWanted(this.state.wanted || 0);
   }
 
   openShop() {
@@ -613,6 +625,19 @@ export class Game {
     this.save();
   }
 
+  visitPolice() {
+    const wanted = Math.round(this.state.wanted || 0);
+    this.ui.showDialogue('Delegacia', [
+      'Policial: Boa tarde. Precisa de ajuda?',
+      'Policial: Roubar dentro das casas aumenta o seu nível de procurado.',
+      `Policial: No momento você está com ${wanted}% de procurado.`,
+      'Policial: Se chegar a 100%, a viatura vem te buscar e você dorme na cadeia.',
+    ]);
+    this.ui.setPrompt(null);
+    this.lastPrompt = null;
+    this.save();
+  }
+
   async sleep() {
     if (this.cutscene) return;
     this.cutscene = true;
@@ -687,6 +712,7 @@ export class Game {
       case 'house': this.enterHouse(item); break;
       case 'houseExit': this.exitHouse(); break;
       case 'loot': this.collectLoot(item.lootItem); break;
+      case 'police': this.visitPolice(); break;
       default: break;
     }
   }
@@ -763,19 +789,107 @@ export class Game {
   collectLoot(lootItem) {
     if (!lootItem || lootItem.collected) return;
     this.interior.collect(lootItem);
+    const heat = lootItem.type === 'money' ? 45 : 22;
     if (lootItem.type === 'money') {
       this.state.money += lootItem.amount;
-      this.ui.notify(`Você pegou R$ ${lootItem.amount}.`, 'good');
+      this.ui.notify(`Você roubou R$ ${lootItem.amount} (procurado +${heat}%).`, 'warn');
     } else if (lootItem.type === 'hunger') {
       this.state.needs.hunger = clamp(this.state.needs.hunger + lootItem.amount, 0, 100);
-      this.ui.notify('Você pegou um lanche e já comeu.', 'good');
+      this.ui.notify(`Você roubou um lanche (procurado +${heat}%).`, 'warn');
     } else if (lootItem.type === 'thirst') {
       this.state.needs.thirst = clamp(this.state.needs.thirst + lootItem.amount, 0, 100);
-      this.ui.notify('Você pegou uma garrafa de água.', 'good');
+      this.ui.notify(`Você roubou uma garrafa de água (procurado +${heat}%).`, 'warn');
     }
+    this.raiseWanted(heat);
     this.focus = null;
     this.lastPrompt = null;
     this.ui.setPrompt(null);
+    this.syncHud(true);
+    this.save();
+  }
+
+  raiseWanted(amount) {
+    if (this.jailed) return;
+    this.state.wanted = clamp((this.state.wanted || 0) + amount, 0, 100);
+    if (this.state.wanted >= 100 && this.arrestTimer === null) {
+      this.ui.notify('A polícia foi acionada! Você vai ser preso por roubo.', 'bad');
+      this.arrestTimer = 1.6;
+    }
+    this.syncHud(true);
+  }
+
+  resetJail() {
+    this.jailed = false;
+    this.jailRemaining = 0;
+    this.arrestTimer = null;
+    if (this.ui) this.ui.hideJail();
+    if (this.jail) this.jail.close();
+  }
+
+  async arrest() {
+    if (this.jailed) return;
+    this.jailed = true;
+    this.cutscene = true;
+    this.keys.clear();
+    this.ui.setPrompt(null);
+    this.lastPrompt = null;
+    this.focus = null;
+    this.ui.fade(true);
+    await wait(700);
+
+    this.interior.close();
+    this.inside = false;
+    this.riding = false;
+
+    const fine = Math.min(Math.round(this.state.money), 30);
+    this.state.money = Math.max(0, this.state.money - fine);
+    this.state.wanted = 0;
+
+    const police = this.city.police;
+    const px = police ? police.x : this.city.spawn.x;
+    const pz = police ? police.z : this.city.spawn.z;
+    const outX = police ? police.releaseX : this.city.spawn.x;
+    const outZ = police ? police.releaseZ : this.city.spawn.z;
+    this.lastOutdoor = { x: outX, z: outZ, facing: 0, cameraYaw: this.cameraYaw };
+
+    this.jail.open(px, pz);
+    this.player.floorY = this.jail.floorY;
+    this.player.teleport(this.jail.spawn.x, this.jail.floorY, this.jail.spawn.z);
+    this.player.facing = 0;
+    this.player.group.rotation.y = 0;
+    this.cameraYaw = Math.PI;
+    this.cameraPitch = 0.18;
+
+    this.jailRemaining = 15;
+    this.ui.showJail(this.jailRemaining);
+    this.ui.notify('Você foi preso por roubo e passou pela delegacia.', 'bad');
+    if (fine > 0) this.ui.notify(`Multa aplicada: R$ ${fine}.`, 'warn');
+    this.syncHud(true);
+    this.save();
+
+    await wait(400);
+    this.ui.fade(false);
+    this.cutscene = false;
+  }
+
+  releaseFromJail() {
+    if (!this.jailed) return;
+    const out = this.lastOutdoor || { x: this.city.spawn.x, z: this.city.spawn.z, facing: 0, cameraYaw: Math.PI };
+    this.jailed = false;
+    this.jailRemaining = 0;
+    this.jail.close();
+    this.ui.hideJail();
+    this.player.floorY = 0.07;
+    this.player.teleport(out.x, 0.07, out.z);
+    this.player.facing = Number.isFinite(out.facing) ? out.facing : 0;
+    this.player.group.rotation.y = this.player.facing;
+    this.cameraYaw = Number.isFinite(out.cameraYaw) ? out.cameraYaw : Math.PI;
+    this.lastOutdoor = null;
+    this.focus = null;
+    this.lastPrompt = null;
+    this.ui.setPrompt(null);
+    this.advance(5);
+    this.ui.notify('Você cumpriu a pena e foi liberado. Não roube mais!', 'good');
     this.syncHud(true);
     this.save();
   }
@@ -823,6 +937,16 @@ export class Game {
     for (const mat of this.city.windowMats) mat.emissiveIntensity = night * 1.35;
     if (this.city.lampMat) this.city.lampMat.emissiveIntensity = 0.1 + night * 2.2;
     for (const light of this.city.lampLights) light.intensity = night * 42;
+
+    // giroflex da delegacia piscando
+    if (this.city.policeLights) {
+      this.policeT += dt;
+      const flash = Math.sin(this.policeT * 7) > 0;
+      const [red, blue] = this.city.policeLights;
+      if (red) red.material.emissiveIntensity = flash ? 3.6 : 0.35;
+      if (blue) blue.material.emissiveIntensity = flash ? 0.35 : 3.6;
+    }
+
     this.sky.setRain(this.weather.active ? 1 : 0);
 
     this.ui.drawMinimap(this.city, this.player, this.npcs, this.bike);
@@ -872,6 +996,25 @@ export class Game {
     // tempo e necessidades
     this.advance(dt * CONFIG.time.hoursPerSecond);
 
+    // procurado: a polícia é acionada ao chegar em 100%
+    if (this.arrestTimer !== null) {
+      this.arrestTimer -= dt;
+      if (this.arrestTimer <= 0) {
+        this.arrestTimer = null;
+        this.arrest();
+      }
+    } else if (!this.jailed && (this.state.wanted || 0) > 0) {
+      this.state.wanted = Math.max(0, this.state.wanted - dt * 0.8);
+    }
+
+    // cumprimento da pena dentro da cela
+    if (this.jailed && !this.cutscene) {
+      this.jailRemaining = Math.max(0, this.jailRemaining - dt);
+      this.ui.setJailTime(this.jailRemaining);
+      if (this.jailRemaining <= 0) this.releaseFromJail();
+    }
+    if (this.jail) this.jail.update(dt);
+
     // clima
     if (this.weather.update(dt, this.player.position)) {
       this.ui.notify(this.weather.active ? 'Nuvens carregadas: vai chover na cidade.' : 'O sol voltou a aparecer.', this.weather.active ? 'warn' : 'good');
@@ -898,9 +1041,13 @@ export class Game {
       this.player.facing = this.bike.heading;
       this.player.update(dt, controls, this.cameraYaw, this.city.colliders);
     } else {
-      const colliders = this.inside ? this.interior.colliders : this.city.colliders;
+      const colliders = this.jailed
+        ? this.jail.colliders
+        : this.inside
+          ? this.interior.colliders
+          : this.city.colliders;
       this.player.update(dt, controls, this.cameraYaw, colliders);
-      if (!this.inside) {
+      if (!this.inside && !this.jailed) {
         // limites do mundo
         this.player.position.x = clamp(this.player.position.x, this.city.bounds.minX, this.city.bounds.maxX);
         this.player.position.z = clamp(this.player.position.z, this.city.bounds.minZ, this.city.bounds.maxZ);
@@ -921,7 +1068,7 @@ export class Game {
   }
 
   updateFocus() {
-    if (!this.running || this.paused || this.blockingUI || this.cutscene) {
+    if (!this.running || this.paused || this.blockingUI || this.cutscene || this.jailed) {
       this.focus = null;
       if (this.lastPrompt !== null) {
         this.ui.setPrompt(null);
@@ -1045,7 +1192,11 @@ export class Game {
 
     this.raycaster.set(target, dir);
     this.raycaster.far = desiredDist + 0.2;
-    const blockers = this.inside ? this.interior.blockers : this.city.blockers;
+    const blockers = this.jailed
+      ? this.jail.blockers
+      : this.inside
+        ? this.interior.blockers
+        : this.city.blockers;
     const hits = this.raycaster.intersectObjects(blockers, false);
     let dist = desiredDist;
     if (hits.length > 0) {

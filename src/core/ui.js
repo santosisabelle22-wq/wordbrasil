@@ -9,6 +9,7 @@ const MAP_ICONS = {
   clothes: '👕',
   cinema: '🎬',
   square: '⛲',
+  police: '🚓',
 };
 
 export class UI {
@@ -22,6 +23,10 @@ export class UI {
     this.clockEl = this.$('clock');
     this.dayEl = this.$('day-label');
     this.moneyEl = this.$('money');
+    this.wantedEl = this.$('wanted');
+    this.wantedVal = this.$('wanted-val');
+    this.jailEl = this.$('jail');
+    this.jailTime = this.$('jail-time');
     this.promptEl = this.$('prompt');
     this.promptText = this.$('prompt-text');
     this.needEls = {};
@@ -105,6 +110,31 @@ export class UI {
       el.fill.style.width = `${v.toFixed(0)}%`;
       el.label.textContent = `${v.toFixed(0)}%`;
     }
+  }
+
+  setWanted(v) {
+    const val = Math.max(0, Math.min(100, v || 0));
+    if (val < 1) {
+      this.wantedEl.classList.add('hidden');
+      return;
+    }
+    this.wantedEl.classList.remove('hidden');
+    this.wantedEl.classList.toggle('critical', val >= 80);
+    this.wantedVal.textContent = `${Math.round(val)}%`;
+  }
+
+  showJail(seconds) {
+    this.jailEl.classList.remove('hidden');
+    this.setJailTime(seconds);
+  }
+
+  setJailTime(seconds) {
+    const s = Math.max(0, Math.ceil(seconds));
+    this.jailTime.textContent = `${s}s`;
+  }
+
+  hideJail() {
+    this.jailEl.classList.add('hidden');
   }
 
   setPrompt(text) {
@@ -271,6 +301,7 @@ export class UI {
       let fill = '#17493a';
       if (b.type === 'park' || b.type === 'square') fill = '#2a6b3a';
       else if (b.type === 'home') fill = '#245846';
+      else if (b.type === 'police') fill = '#24395c';
       else if (b.type !== 'residential') fill = '#2a5847';
       ctx.fillStyle = fill;
       const s = 30 * scale;

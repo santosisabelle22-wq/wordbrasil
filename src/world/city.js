@@ -624,6 +624,7 @@ export function buildCity(scene) {
       else if (type === 'clothes') buildClothes(x, z);
       else if (type === 'cinema') buildCinema(x, z);
       else if (type === 'gym') buildGym(x, z);
+      else if (type === 'police') buildPolice(x, z);
       else buildResidential(x, z, i, j);
 
       // postes de luz e árvores de calçada
@@ -636,6 +637,105 @@ export function buildCity(scene) {
 
   curbs.instanceMatrix.needsUpdate = true;
   scene.add(curbs);
+
+  // ---------- DELEGACIA / CADEIA ----------
+  function buildPolice(x, z) {
+    const bx = x;
+    const bz = z - 2;
+    const W = 18;
+    const D = 11;
+    const H = 6.2;
+
+    const matPoliceWall = new THREE.MeshStandardMaterial({ color: 0xc7ccd0, roughness: 0.86 });
+    const matPoliceBand = new THREE.MeshStandardMaterial({ color: 0x1b2f52, roughness: 0.62, metalness: 0.15 });
+    const matBars = new THREE.MeshStandardMaterial({ color: 0x2a2e33, roughness: 0.42, metalness: 0.7 });
+    const matDoor = new THREE.MeshStandardMaterial({ color: 0x223a5e, roughness: 0.45, metalness: 0.25 });
+
+    const main = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), matPoliceWall);
+    main.position.set(bx, H / 2 + 0.05, bz);
+    main.castShadow = true;
+    main.receiveShadow = true;
+    scene.add(main);
+    city.blockers.push(main);
+    addCollider(bx, bz, W, D, 0, H);
+
+    const frontZ = bz + D / 2;
+
+    // faixa azul e platibanda
+    box(W + 0.2, 1.0, 0.16, bx, H - 0.9, frontZ + 0.09, matPoliceBand);
+    box(W + 0.3, 0.35, D + 0.3, bx, H + 0.18, bz, matPoliceBand, { castShadow: false });
+
+    // placa da delegacia
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(6.2, 1.25),
+      new THREE.MeshBasicMaterial({
+        map: signTexture('POLÍCIA CIVIL', { bg: '#10223f', fg: '#eef3f8', sub: 'DELEGACIA · CADEIA' }),
+        toneMapped: false,
+      })
+    );
+    sign.position.set(bx, 4.9, frontZ + 0.17);
+    scene.add(sign);
+
+    // janelas com grades
+    const winY = 2.5;
+    for (const dx of [-6.2, -3.6, 3.6, 6.2]) {
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.25, 0.12), matGlass);
+      glass.position.set(bx + dx, winY, frontZ + 0.07);
+      scene.add(glass);
+      for (let i = 0; i < 5; i++) {
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.3, 6), matBars);
+        bar.position.set(bx + dx - 0.68 + i * 0.34, winY, frontZ + 0.17);
+        scene.add(bar);
+      }
+    }
+
+    // entrada principal com porta dupla e toldo
+    box(3.4, 0.18, 2.0, bx, 3.35, frontZ + 1.0, matPoliceBand);
+    box(0.18, 3.3, 0.18, bx - 2.4, 1.7, frontZ + 1.9, matPoliceWall);
+    box(0.18, 3.3, 0.18, bx + 2.4, 1.7, frontZ + 1.9, matPoliceWall);
+    const doorL = box(0.95, 2.4, 0.1, bx - 0.52, 1.25, frontZ + 0.09, matDoor, { castShadow: false });
+    const doorR = box(0.95, 2.4, 0.1, bx + 0.52, 1.25, frontZ + 0.09, matDoor, { castShadow: false });
+    doorL.receiveShadow = false;
+    doorR.receiveShadow = false;
+    // maçanetas
+    box(0.05, 0.28, 0.05, bx - 0.08, 1.15, frontZ + 0.16, matDarkMetal, { castShadow: false });
+    box(0.05, 0.28, 0.05, bx + 0.08, 1.15, frontZ + 0.16, matDarkMetal, { castShadow: false });
+
+    // giroflex (luzes vermelha e azul) no toldo
+    const redLight = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16, 10, 8),
+      new THREE.MeshStandardMaterial({ color: 0xff3b30, emissive: 0xff1a10, emissiveIntensity: 2.2, roughness: 0.35 })
+    );
+    redLight.position.set(bx - 0.45, 3.55, frontZ + 1.05);
+    scene.add(redLight);
+    const blueLight = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16, 10, 8),
+      new THREE.MeshStandardMaterial({ color: 0x2f7bff, emissive: 0x1050ff, emissiveIntensity: 2.2, roughness: 0.35 })
+    );
+    blueLight.position.set(bx + 0.45, 3.55, frontZ + 1.05);
+    scene.add(blueLight);
+    city.policeLights = [redLight, blueLight];
+
+    // caminho até a calçada
+    ground(3.4, 2.2, bx, frontZ + 1.4, matConcrete, 0.075);
+
+    // viatura estacionada
+    const car = makeCar('#1c3052', { parked: true });
+    car.group.position.set(bx + 6.0, 0.02, frontZ + 2.6);
+    car.group.rotation.y = Math.PI / 2;
+    scene.add(car.group);
+    addCollider(bx + 6.0, frontZ + 2.6, 4.1, 2.0, 0, 1.4);
+
+    // local de liberação ao sair da cadeia
+    city.police = {
+      x: bx,
+      z: bz,
+      releaseX: bx,
+      releaseZ: frontZ + 2.2,
+    };
+
+    addInteractable('police', 'Delegacia / Cadeia', bx, frontZ + 1.2, 3.2);
+  }
 
   // ---------- APARTAMENTO ----------
   function buildApartment() {
