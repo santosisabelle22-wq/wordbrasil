@@ -6,6 +6,7 @@ import { Weather } from '../world/weather.js';
 import { Environment } from '../world/environment.js';
 import { createPostFX } from '../world/postfx.js';
 import { buildCity } from '../world/city.js';
+import { buildInterior } from '../world/interior.js';
 import { Player } from '../entities/player.js';
 import { NPC } from '../entities/npc.js';
 import { Traffic } from '../entities/traffic.js';
@@ -50,6 +51,8 @@ export class Game {
     this.fx = null;
     this.env = null;
     this.lastWet = -1;
+    this.inside = false;
+    this.lastOutdoor = null;
   }
 
   async init() {
@@ -77,6 +80,8 @@ export class Game {
     await new Promise((r) => requestAnimationFrame(r));
     this.city = buildCity(this.scene);
     await new Promise((r) => requestAnimationFrame(r));
+
+    this.interior = buildInterior(this.scene);
 
     this.player = new Player(this.scene, this.city.spawn);
     this.player.facing = 0;
@@ -149,6 +154,7 @@ export class Game {
       cooldowns: {},
       shirt: '#2f7a55',
       talks: {},
+      loot: {},
     };
   }
 
@@ -321,6 +327,8 @@ export class Game {
     this.paused = false;
     this.running = true;
     this.lowWarn = {};
+    this.exitHouse(true);
+    this.player.floorY = 0.07;
     this.player.teleport(this.city.spawn.x, this.city.spawn.y, this.city.spawn.z);
     this.player.facing = 0;
     this.player.group.rotation.y = 0;
@@ -362,13 +370,15 @@ export class Game {
 
   save() {
     if (!this.state) return;
+    const inside = this.inside && this.lastOutdoor;
+    const pos = inside ? this.lastOutdoor : this.player.position;
     const data = {
       v: 1,
       state: this.state,
       player: {
-        x: this.player.position.x,
-        z: this.player.position.z,
-        facing: this.player.facing,
+        x: pos.x,
+        z: pos.z,
+        facing: inside ? this.lastOutdoor.facing : this.player.facing,
       },
       bike: {
         x: this.bike.position.x,
@@ -393,6 +403,10 @@ export class Game {
     }
     if (!data || !data.state) return false;
     const s = data.state;
+    this.inside = false;
+    this.lastOutdoor = null;
+    this.interior.close();
+    this.player.floorY = 0.07;
     this.state = this.defaultState();
     this.state.money = Number.isFinite(s.money) ? s.money : CONFIG.start.money;
     if (s.needs) {
@@ -404,6 +418,7 @@ export class Game {
     if (Number.isFinite(s.day)) this.state.day = Math.max(1, Math.floor(s.day));
     if (s.cooldowns && typeof s.cooldowns === 'object') this.state.cooldowns = s.cooldowns;
     if (s.talks) this.state.talks = s.talks;
+    if (s.loot && typeof s.loot === 'object') this.state.loot = s.loot;
     if (s.shirt) {
       this.state.shirt = s.shirt;
       this.player.setShirt(s.shirt);
@@ -669,6 +684,9 @@ export class Game {
       case 'gym': this.trainAtGym(); break;
       case 'football': this.playFootball(); break;
       case 'fountain': this.restAtFountain(); break;
+      case 'house': this.enterHouse(item); break;
+      case 'houseExit': this.exitHouse(); break;
+      case 'loot': this.collectLoot(item.lootItem); break;
       default: break;
     }
   }
@@ -694,6 +712,72 @@ export class Game {
     this.player.velocity.set(0, 0, 0);
     this.bike.speed = 0;
     this.lastPrompt = null;
+  }
+
+  // ---------- casas ----------
+  enterHouse(item) {
+    if (!item || this.inside) return;
+    this.lastOutdoor = {
+      x: this.player.position.x,
+      z: this.player.position.z,
+      facing: this.player.facing,
+      cameraYaw: this.cameraYaw,
+    };
+    this.interior.open(item.houseId, item.houseX, item.houseZ, this.state);
+    this.inside = true;
+    this.player.floorY = this.interior.floorY;
+    this.player.teleport(this.interior.spawn.x, this.interior.floorY, this.interior.spawn.z);
+    this.player.facing = Math.PI;
+    this.player.group.rotation.y = Math.PI;
+    this.cameraYaw = Math.PI;
+    this.focus = null;
+    this.lastPrompt = null;
+    this.ui.setPrompt(null);
+    this.ui.notify('Você entrou na casa. Pegue o que encontrar e saia pela porta.', '');
+    this.save();
+  }
+
+  exitHouse(silent = false) {
+    this.interior.close();
+    if (!this.inside) {
+      this.player.floorY = 0.07;
+      return;
+    }
+    const out = this.lastOutdoor || { x: this.city.spawn.x, z: this.city.spawn.z, facing: 0, cameraYaw: this.city.spawnYaw };
+    this.inside = false;
+    this.lastOutdoor = null;
+    this.player.floorY = 0.07;
+    this.player.teleport(out.x, 0.07, out.z);
+    this.player.facing = Number.isFinite(out.facing) ? out.facing : 0;
+    this.player.group.rotation.y = this.player.facing;
+    this.cameraYaw = Number.isFinite(out.cameraYaw) ? out.cameraYaw : Math.PI;
+    this.focus = null;
+    this.lastPrompt = null;
+    this.ui.setPrompt(null);
+    if (!silent) {
+      this.ui.notify('Você saiu da casa.', '');
+      this.save();
+    }
+  }
+
+  collectLoot(lootItem) {
+    if (!lootItem || lootItem.collected) return;
+    this.interior.collect(lootItem);
+    if (lootItem.type === 'money') {
+      this.state.money += lootItem.amount;
+      this.ui.notify(`Você pegou R$ ${lootItem.amount}.`, 'good');
+    } else if (lootItem.type === 'hunger') {
+      this.state.needs.hunger = clamp(this.state.needs.hunger + lootItem.amount, 0, 100);
+      this.ui.notify('Você pegou um lanche e já comeu.', 'good');
+    } else if (lootItem.type === 'thirst') {
+      this.state.needs.thirst = clamp(this.state.needs.thirst + lootItem.amount, 0, 100);
+      this.ui.notify('Você pegou uma garrafa de água.', 'good');
+    }
+    this.focus = null;
+    this.lastPrompt = null;
+    this.ui.setPrompt(null);
+    this.syncHud(true);
+    this.save();
   }
 
   // ---------- loop ----------
@@ -814,10 +898,13 @@ export class Game {
       this.player.facing = this.bike.heading;
       this.player.update(dt, controls, this.cameraYaw, this.city.colliders);
     } else {
-      this.player.update(dt, controls, this.cameraYaw, this.city.colliders);
-      // limites do mundo
-      this.player.position.x = clamp(this.player.position.x, this.city.bounds.minX, this.city.bounds.maxX);
-      this.player.position.z = clamp(this.player.position.z, this.city.bounds.minZ, this.city.bounds.maxZ);
+      const colliders = this.inside ? this.interior.colliders : this.city.colliders;
+      this.player.update(dt, controls, this.cameraYaw, colliders);
+      if (!this.inside) {
+        // limites do mundo
+        this.player.position.x = clamp(this.player.position.x, this.city.bounds.minX, this.city.bounds.maxX);
+        this.player.position.z = clamp(this.player.position.z, this.city.bounds.minZ, this.city.bounds.maxZ);
+      }
     }
 
     for (const npc of this.npcs) npc.update(dt);
@@ -854,6 +941,26 @@ export class Game {
 
     let best = null;
     let bestScore = Infinity;
+
+    if (this.inside) {
+      for (const it of this.interior.interactables) {
+        const d = Math.hypot(it.x - this.player.position.x, it.z - this.player.position.z);
+        if (d < it.radius) {
+          const score = d / it.radius - 0.18;
+          if (score < bestScore) {
+            bestScore = score;
+            best = { type: 'item', item: it, label: it.label };
+          }
+        }
+      }
+      this.focus = best;
+      const insideLabel = best ? best.label : null;
+      if (insideLabel !== this.lastPrompt) {
+        this.ui.setPrompt(insideLabel);
+        this.lastPrompt = insideLabel;
+      }
+      return;
+    }
 
     for (const npc of this.npcs) {
       const d = Math.hypot(npc.position.x - this.player.position.x, npc.position.z - this.player.position.z);
@@ -938,7 +1045,8 @@ export class Game {
 
     this.raycaster.set(target, dir);
     this.raycaster.far = desiredDist + 0.2;
-    const hits = this.raycaster.intersectObjects(this.city.blockers, false);
+    const blockers = this.inside ? this.interior.blockers : this.city.blockers;
+    const hits = this.raycaster.intersectObjects(blockers, false);
     let dist = desiredDist;
     if (hits.length > 0) {
       dist = Math.max(0.55, hits[0].distance - 0.28);

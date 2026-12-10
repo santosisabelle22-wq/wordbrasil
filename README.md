@@ -1,6 +1,6 @@
 # WORDBRASIL
 
-Simulador de vida em mundo aberto inspirado no Brasil. Este repositório contém a **demo jogável (v0.2)**, feita para rodar direto no navegador com WebGL, agora com uma passada forte de **gráficos realistas**.
+Simulador de vida em mundo aberto inspirado no Brasil. Este repositório contém a **demo jogável (v0.3)**, feita para rodar direto no navegador com WebGL, com **gráficos realistas** e **casas visitáveis com bens para pegar**.
 
 > **Jogue agora:** https://santosisabelle22-wq.github.io/wordbrasil/
 
@@ -13,6 +13,15 @@ O ambiente de desenvolvimento usado para construir esta versão não tem Unreal 
 Para entregar algo **funcional e jogável de verdade**, sem depender de instalação pesada, a base foi feita em **Three.js (WebGL)** com módulos ES e **sem etapa de build**. A arquitetura é separada por sistemas, então o projeto pode crescer e, se você instalar a UE5 depois, servir de referência de regras de jogo, economia, necessidades e nível de cidade.
 
 ---
+
+## Casas visitáveis e bens (v0.3)
+
+- **Entrar nas casas:** aproxime-se da porta de qualquer casa residencial e aperte `E`. O jogo carrega uma sala mobiliada de verdade (cama, sofá, TV, cozinha, geladeira, tapete, planta e quadro).
+- **Sair:** aperte `E` na porta de saída para voltar para a rua, exatamente de onde entrou.
+- **Pegar bens:** dentro da casa há dinheiro, lanche e água para coletar com `E`. O dinheiro entra no seu saldo e o lanche/água recuperam fome e sede.
+- **Uma vez por dia:** cada casa rende bens uma vez por dia do jogo; no dia seguinte os itens voltam.
+- **Interiores variados:** móveis, paredes, sofá, cama, tapete e piso (madeira ou cerâmica) mudam de casa para casa.
+- **Salvamento seguro:** se você salvar dentro de uma casa, ao continuar o jogo você reaparece na porta, do lado de fora.
 
 ## Gráficos realistas (v0.2)
 
@@ -33,6 +42,7 @@ A parte visual foi refeita para ficar o mais próximo possível de "vida real" d
 
 - Personagem em terceira pessoa: andar, correr, pular, câmera com mouse e colisão.
 - Apartamento pequeno mobiliado: cama, geladeira, pia, chuveiro, TV, mesa e banheiro.
+- 41 casas residenciais visitáveis, com interior mobiliado e bens para pegar (uma vez por dia por casa).
 - Cidade brasileira fictícia com ruas, calçadas, casas, prédios, mercado, restaurante, loja de roupas, cinema, academia, praça, parque com campo de futebol e praia com mar.
 - 23 NPCs (moradores com rotas e personagens fixos com diálogos) e trânsito com 10 carros.
 - Ciclo de dia e noite com janelas acesas, postes, sol, lua e estrelas.
@@ -51,7 +61,7 @@ A parte visual foi refeita para ficar o mais próximo possível de "vida real" d
 | `W` `A` `S` `D` | andar |
 | `Shift` | correr |
 | `Espaço` | pular |
-| `E` | interagir / conversar / continuar diálogo / descer da bicicleta |
+| `E` | interagir / conversar / entrar e sair de casas / pegar bens / descer da bicicleta |
 | Mouse | girar a câmera |
 | Roda do mouse | aproximar/afastar a câmera |
 | `1`–`4` | comprar item no mercado |
@@ -96,6 +106,7 @@ src/
     economy.js             itens, preços, empregos e efeitos
   world/
     city.js                cidade, apartamento, lojas, praia e mobiliário urbano
+    interior.js            interiores mobiliados das casas, porta de saída e bens
     sky.js                 ciclo de dia/noite, sol, lua, estrelas e nuvens
     weather.js             chuva e ciclo de clima
     environment.js         mapa de ambiente/reflexos (IBL) gerado em tempo real

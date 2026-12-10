@@ -21,6 +21,7 @@ export class Player {
     this.height = CONFIG.player.height;
     this.vy = 0;
     this.onGround = true;
+    this.floorY = 0.07;
     this.riding = false;
     this.walkPhase = 0;
     this.speedFactor = 1;
@@ -73,11 +74,11 @@ export class Player {
 
     moveWithCollision(this.position, this.velocity.x * dt, this.velocity.z * dt, colliders, this.radius, this.height);
 
-    // gravidade / pulo
+    // gravidade / pulo (piso dinâmico: rua ou interior)
     this.vy -= CONFIG.player.gravity * dt;
     this.position.y += this.vy * dt;
-    if (this.position.y <= 0.07) {
-      this.position.y = 0.07;
+    if (this.position.y <= this.floorY) {
+      this.position.y = this.floorY;
       this.vy = 0;
       this.onGround = true;
     }
