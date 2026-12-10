@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="WORDBRASIL — simulador de vida em mundo aberto inspirado no Brasil." />
+  <title>WORDBRASIL — Simulador de Vida</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230d3b2e'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle' fill='%23ffd166'%3EW%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="game" aria-label="Jogo WORDBRASIL"></canvas>
+
+  <!-- Tela de carregamento -->
+  <div id="boot" class="screen boot">
+    <div class="boot-mark">WB</div>
+    <p class="boot-title">WORDBRASIL</p>
+    <p class="boot-sub">preparando a cidade…</p>
+    <div class="boot-bar"><i></i></div>
+  </div>
+
+  <!-- Tela inicial -->
+  <div id="start" class="screen start hidden">
+    <div class="start-glow"></div>
+    <header class="start-head">
+      <span class="chip">DEMO JOGÁVEL · v0.1</span>
+      <h1>WORD<span>BRASIL</span></h1>
+      <p class="tagline">Viva sua própria história numa cidade brasileira.</p>
+      <p class="start-copy">
+        Você acorda num apartamento pequeno, com pouco dinheiro e sem emprego.
+        Saia, explore o bairro, converse com o povo, trabalhe e conquiste uma vida melhor.
+      </p>
+    </header>
+
+    <div class="start-actions">
+      <button id="btn-play" class="btn btn-primary" type="button">JOGAR</button>
+      <button id="btn-continue" class="btn btn-ghost hidden" type="button">CONTINUAR</button>
+    </div>
+
+    <div class="start-grid">
+      <div class="card">
+        <h3>Controles</h3>
+        <ul class="keys">
+          <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>andar</span></li>
+          <li><kbd>Mouse</kbd><span>arraste para girar a câmera</span></li>
+          <li><kbd>Shift</kbd><span>correr</span></li>
+          <li><kbd>Espaço</kbd><span>pular</span></li>
+          <li><kbd>E</kbd><span>interagir</span></li>
+          <li><kbd>Esc</kbd><span>pausar</span></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Nesta versão</h3>
+        <ul class="feat">
+          <li>Apartamento mobiliado para começar</li>
+          <li>Rua brasileira com mercado, praça e restaurante</li>
+          <li>NPCs, trânsito, bicicleta, dia e noite</li>
+          <li>Fome, sede, sono e higiene</li>
+          <li>Trabalho, dinheiro e compras</li>
+        </ul>
+      </div>
+    </div>
+
+    <p class="start-foot">Protótipo WebGL (Three.js) · feito para evoluir até o simulador completo</p>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-brand">
+      <strong>WORDBRASIL</strong>
+      <span id="day-label">Dia 1</span>
+    </div>
+
+    <div class="hud-clock" id="clock">07:30</div>
+
+    <div class="hud-money"><span>R$</span><b id="money">120</b></div>
+
+    <div class="hud-map">
+      <canvas id="minimap" width="200" height="200"></canvas>
+      <div class="map-n">N</div>
+    </div>
+
+    <div class="hud-needs" id="needs">
+      <div class="need" data-need="hunger">
+        <span class="need-ico">🍽️</span>
+        <div class="need-body">
+          <div class="need-top"><span>Fome</span><b>0%</b></div>
+          <div class="need-track"><i></i></div>
+        </div>
+      </div>
+      <div class="need" data-need="thirst">
+        <span class="need-ico">💧</span>
+        <div class="need-body">
+          <div class="need-top"><span>Sede</span><b>0%</b></div>
+          <div class="need-track"><i></i></div>
+        </div>
+      </div>
+      <div class="need" data-need="sleep">
+        <span class="need-ico">😴</span>
+        <div class="need-body">
+          <div class="need-top"><span>Sono</span><b>0%</b></div>
+          <div class="need-track"><i></i></div>
+        </div>
+      </div>
+      <div class="need" data-need="hygiene">
+        <span class="need-ico">🚿</span>
+        <div class="need-body">
+          <div class="need-top"><span>Higiene</span><b>0%</b></div>
+          <div class="need-track"><i></i></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-prompt hidden" id="prompt">
+      <kbd>E</kbd><span id="prompt-text">Interagir</span>
+    </div>
+
+    <div class="hud-hint">WASD mover · Arraste o mouse p/ olhar · E interagir · Esc menu</div>
+
+    <div class="notifications" id="notifications"></div>
+
+    <div class="dialogue hidden" id="dialogue">
+      <div class="dialogue-name" id="dialogue-name">Ana</div>
+      <p class="dialogue-text" id="dialogue-text">Oi!</p>
+      <div class="dialogue-hint"><kbd>E</kbd> continuar · <kbd>Esc</kbd> sair</div>
+    </div>
+  </div>
+
+  <!-- Mercado -->
+  <div id="shop" class="modal hidden">
+    <div class="modal-card shop-card">
+      <header class="modal-head">
+        <div>
+          <span class="chip chip-yellow">MERCADO</span>
+          <h2>Bom Preço</h2>
+        </div>
+        <div class="shop-balance">Seu dinheiro <b id="shop-money">R$ 0</b></div>
+      </header>
+      <div class="shop-items" id="shop-items"></div>
+      <footer class="modal-foot"><span><kbd>1</kbd>–<kbd>4</kbd> comprar</span><span><kbd>Esc</kbd> sair</span></footer>
+    </div>
+  </div>
+
+  <!-- Pausa -->
+  <div id="pause" class="modal hidden">
+    <div class="modal-card pause-card">
+      <span class="chip">PAUSA</span>
+      <h2>WORDBRASIL</h2>
+      <p class="pause-sub" id="pause-sub">Dia 1 · 07:30 · R$ 120</p>
+      <div class="pause-actions">
+        <button id="btn-resume" class="btn btn-primary" type="button">Continuar</button>
+        <button id="btn-save" class="btn btn-ghost" type="button">Salvar jogo</button>
+        <button id="btn-help" class="btn btn-ghost" type="button">Como jogar</button>
+        <button id="btn-new" class="btn btn-danger" type="button">Novo jogo</button>
+      </div>
+      <p class="pause-foot">O jogo salva automaticamente a cada 20 segundos.</p>
+    </div>
+  </div>
+
+  <!-- Ajuda -->
+  <div id="help" class="modal hidden">
+    <div class="modal-card help-card">
+      <header class="modal-head">
+        <div>
+          <span class="chip chip-yellow">COMO JOGAR</span>
+          <h2>Guia rápido</h2>
+        </div>
+        <button id="btn-help-close" class="icon-btn" type="button" aria-label="Fechar">✕</button>
+      </header>
+      <div class="help-cols">
+        <div>
+          <h3>Controles</h3>
+          <ul class="keys">
+            <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>andar</span></li>
+            <li><kbd>Mouse</kbd><span>arraste para girar a câmera</span></li>
+            <li><kbd>Shift</kbd><span>correr</span></li>
+            <li><kbd>Espaço</kbd><span>pular</span></li>
+            <li><kbd>E</kbd><span>interagir / conversar</span></li>
+            <li><kbd>Esc</kbd><span>pausar</span></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Dicas de vida</h3>
+          <ul class="feat">
+            <li>Geladeira, pia e chuveiro ficam no apartamento.</li>
+            <li>O mercado vende comida e água.</li>
+            <li>O quadro de vagas fica ao lado do mercado.</li>
+            <li>Dormir na cama restaura o sono.</li>
+            <li>A bicicleta te leva mais rápido pela cidade.</li>
+            <li>Converse com os moradores: cada um tem sua história.</li>
+          </ul>
+        </div>
+      </div>
+      <footer class="modal-foot"><span>Objetivo: viver bem, sem pressa.</span><span><kbd>Esc</kbd> fechar</span></footer>
+    </div>
+  </div>
+
+  <div id="fade" class="fade"></div>
+  <div id="toast" class="toast"></div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

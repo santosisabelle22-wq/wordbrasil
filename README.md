@@ -1,0 +1,105 @@
+# WORDBRASIL
+
+Simulador de vida em mundo aberto inspirado no Brasil. Este repositório contém a **primeira versão jogável (v0.1)**, feita para rodar direto no navegador com WebGL.
+
+> **Jogue agora:** https://santosisabelle22-wq.github.io/wordbrasil/
+
+---
+
+## Por que não Unreal Engine 5?
+
+O ambiente de desenvolvimento usado para construir esta versão não tem Unreal Engine 5, Unity ou Godot instalados, nem GPU/editor para compilar e testar um projeto 3D nativo. O GitHub Pages também só publica arquivos estáticos.
+
+Para entregar algo **funcional e jogável de verdade**, sem depender de instalação pesada, a base foi feita em **Three.js (WebGL)** com módulos ES e **sem etapa de build**. A arquitetura é separada por sistemas, então o projeto pode crescer e, se você instalar a UE5 depois, servir de referência de regras de jogo, economia, necessidades e nível de cidade.
+
+---
+
+## O que já funciona (v0.1)
+
+- Personagem em terceira pessoa: andar, correr, pular, câmera com mouse e colisão.
+- Apartamento pequeno mobiliado: cama, geladeira, pia, chuveiro, TV, mesa e banheiro.
+- Cidade brasileira fictícia com ruas, calçadas, casas, prédios, mercado, restaurante, loja de roupas, cinema, academia, praça, parque com campo de futebol e praia com mar.
+- 23 NPCs (moradores com rotas e personagens fixos com diálogos) e trânsito com 10 carros.
+- Ciclo de dia e noite com janelas acesas, postes, sol, lua e estrelas.
+- Clima dinâmico com chuva.
+- Necessidades: **fome, sede, sono e higiene** (somente essas).
+- Dinheiro, compras no mercado, refeição no restaurante, cinema, roupas, treino, futebol e descanso.
+- Trabalho no mercado com salário, duração e intervalo entre turnos.
+- Bicicleta: montar, pedalar, frear, curvar e descer.
+- HUD com relógio, dia, dinheiro, necessidades e minimapa.
+- Salvamento automático no navegador (`localStorage`), menu de pausa e guia de controles.
+
+## Controles
+
+| Tecla | Ação |
+| --- | --- |
+| `W` `A` `S` `D` | andar |
+| `Shift` | correr |
+| `Espaço` | pular |
+| `E` | interagir / conversar / continuar diálogo / descer da bicicleta |
+| Mouse | girar a câmera |
+| Roda do mouse | aproximar/afastar a câmera |
+| `1`–`4` | comprar item no mercado |
+| `Esc` | pausar / fechar menus |
+
+## Como rodar localmente
+
+O jogo usa módulos ES e importa o Three.js por CDN, então **não abra o `index.html` com dois cliques** (`file://` bloqueia módulos). Suba um servidor estático na pasta do projeto.
+
+Sem Node ou Python? Use o servidor em PowerShell incluído:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\serve.ps1
+```
+
+Depois abra `http://localhost:8080/`.
+
+Também funciona com qualquer servidor estático, por exemplo `npx serve .`.
+
+Requisitos: navegador moderno com WebGL 2 e internet (o Three.js vem de `cdn.jsdelivr.net`).
+
+## Estrutura do projeto
+
+```
+index.html                 telas, HUD, modais e import map do Three.js
+styles.css                 interface completa
+serve.ps1                  servidor local em PowerShell (porta 8080)
+src/
+  main.js                  inicialização e tratamento de erro fatal
+  config.js                constantes de cidade, tempo, necessidades, jogador e bike
+  utils.js                 matemática, colisão AABB, dinheiro e utilitários
+  core/
+    game.js                orquestrador: loop, câmera, interações, save/load
+    ui.js                  HUD, diálogos, mercado, pausa, ajuda e minimapa
+  entities/
+    human.js               construtor do personagem humanoide
+    player.js              movimentação, pulo, colisão e animação do jogador
+    npc.js                 rotas, diálogos e animação dos moradores
+    traffic.js             carros e rotas de trânsito
+    bike.js                modelo e física da bicicleta
+  systems/
+    economy.js             itens, preços, empregos e efeitos
+  world/
+    city.js                cidade, apartamento, lojas, praia e mobiliário urbano
+    sky.js                 ciclo de dia/noite, sol, lua, estrelas e nuvens
+    weather.js             chuva e ciclo de clima
+    textures.js            texturas procedurais em canvas (sem assets externos)
+docs/
+  ROADMAP.md               próximas etapas planejadas
+```
+
+## Save
+
+O progresso fica em `localStorage` na chave `wordbrasil.save.v1` e é salvo automaticamente a cada 20 segundos, ao pausar e ao fechar a aba. Para começar de novo, use **Novo jogo** no menu de pausa.
+
+## O que este jogo não terá
+
+Por decisão de escopo, **não** haverá armas, tiros, violência armada, combate com armas, namoro ou relacionamentos amorosos. O foco é vida cotidiana, liberdade e exploração.
+
+## Próximos passos
+
+Veja [docs/ROADMAP.md](docs/ROADMAP.md) para o plano de evolução: veículos, imóveis melhores, decoração, mais empregos, cidade maior, rotinas de NPCs e otimização.
+
+---
+
+Feito com Three.js r0.169 · sem build · sem assets externos além da CDN.

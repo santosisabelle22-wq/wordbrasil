@@ -1,0 +1,904 @@
+import * as THREE from 'three';
+import { CONFIG } from '../config.js';
+import { clamp, damp, formatClock, money as fmtMoney, wait } from '../utils.js';
+import { WorldSky } from '../world/sky.js';
+import { Weather } from '../world/weather.js';
+import { buildCity } from '../world/city.js';
+import { Player } from '../entities/player.js';
+import { NPC } from '../entities/npc.js';
+import { Traffic } from '../entities/traffic.js';
+import { Bike } from '../entities/bike.js';
+import { UI } from './ui.js';
+import {
+  SHOP_ITEMS, RESTAURANT, CINEMA, CLOTHES, JOBS, applyEffect, canPay,
+} from '../systems/economy.js';
+
+const SAVE_KEY = 'wordbrasil.save.v1';
+
+const NPC_NAMES = [
+  'Ana', 'Bruno', 'Carla', 'Diego', 'Eduarda', 'Felipe', 'Gabriela', 'Hugo',
+  'Isabela', 'João', 'Karina', 'Lucas', 'Marina', 'Nelson', 'Otávio', 'Paula',
+  'Rafael', 'Sofia', 'Tiago', 'Vitória', 'Wesley', 'Yasmin',
+];
+
+export class Game {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.state = null;
+    this.running = false;
+    this.paused = true;
+    this.cutscene = false;
+    this.riding = false;
+    this.focus = null;
+    this.lastPrompt = null;
+    this.lastNight = -1;
+    this.hudTimer = 0;
+    this.autosave = 0;
+    this.lowWarn = {};
+    this.keys = new Set();
+    this.cameraYaw = Math.PI;
+    this.cameraPitch = 0.26;
+    this.cameraDist = CONFIG.camera.distance;
+    this.currentDist = CONFIG.camera.distance;
+    this.warned = {};
+    this.dragging = false;
+    this.lastMouseX = 0;
+    this.lastMouseY = 0;
+    this.lastFrame = performance.now();
+  }
+
+  async init() {
+    // ---------- renderer ----------
+    this.renderer = new THREE.WebGLRenderer({
+      canvas: this.canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.08, 1200);
+
+    this.sky = new WorldSky(this.scene);
+    this.weather = new Weather(this.scene);
+
+    await new Promise((r) => requestAnimationFrame(r));
+    this.city = buildCity(this.scene);
+    await new Promise((r) => requestAnimationFrame(r));
+
+    this.player = new Player(this.scene, this.city.spawn);
+    this.player.facing = 0;
+    this.player.group.rotation.y = 0;
+
+    this.bike = new Bike(this.scene, this.city.bikeSpawn);
+
+    // moradores
+    this.npcs = [];
+    let nameIdx = 0;
+    this.city.npcRoutes.forEach((route, idx) => {
+      const count = idx % 3 === 0 ? 2 : 1;
+      for (let k = 0; k < count; k++) {
+        const npc = new NPC(this.scene, {
+          name: NPC_NAMES[nameIdx++ % NPC_NAMES.length],
+          route: route.points,
+          speed: route.speed * (0.85 + Math.random() * 0.3),
+        });
+        // espalha os moradores pelo percurso
+        const start = Math.floor((k / count) * route.points.length);
+        npc.segment = (start + 1) % route.points.length;
+        npc.group.position.set(route.points[start].x, 0.07, route.points[start].z);
+        this.npcs.push(npc);
+      }
+    });
+    for (const idle of this.city.npcIdle) {
+      this.npcs.push(new NPC(this.scene, {
+        name: idle.name,
+        lines: idle.lines,
+        idle: true,
+        x: idle.x,
+        z: idle.z,
+        ry: idle.ry,
+      }));
+    }
+
+    this.traffic = new Traffic(this.scene, this.city.trafficRoutes);
+
+    this.state = this.defaultState();
+    this.ui = new UI({
+      onPlay: () => this.startNew(),
+      onContinue: () => this.loadAndStart(),
+      onResume: () => this.resume(),
+      onSave: () => { this.save(); this.ui.toast('Jogo salvo'); },
+      onNew: () => this.startNew(true),
+    });
+
+    this.raycaster = new THREE.Raycaster();
+    this.raycaster.far = 20;
+
+    // posição inicial da câmera
+    this.snapCamera();
+    this.sky.update(0.016, this.state.time, this.player.position, this.camera);
+    this.renderer.render(this.scene, this.camera);
+
+    this.bindEvents();
+    this.ui.showStart(this.hasSave());
+    this.lastFrame = performance.now();
+    this.loop();
+  }
+
+  defaultState() {
+    return {
+      money: CONFIG.start.money,
+      needs: { ...CONFIG.start.needs },
+      time: CONFIG.time.start,
+      day: CONFIG.time.startDay,
+      cooldowns: {},
+      shirt: '#2f7a55',
+      talks: {},
+    };
+  }
+
+  hasSave() {
+    try {
+      return !!localStorage.getItem(SAVE_KEY);
+    } catch {
+      return false;
+    }
+  }
+
+  // ---------- entrada ----------
+  bindEvents() {
+    window.addEventListener('resize', () => this.onResize());
+
+    document.addEventListener('pointerlockchange', () => {
+      this.locked = document.pointerLockElement === this.canvas;
+      if (!this.locked && this.running && !this.paused && !this.blockingUI && !this.cutscene) {
+        this.openPause();
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
+      this.keys.add(e.code);
+
+      if (e.code === 'KeyE' && !e.repeat) this.onInteract();
+      if (e.code === 'Escape' && !e.repeat) this.onEscape();
+      if (e.code === 'Space' && !e.repeat) {
+        if (this.canPlay() && !this.riding) this.player.jump();
+      }
+      if (this.ui.shopOpen && /^Digit[1-4]$/.test(e.code)) {
+        const idx = Number(e.code.slice(5)) - 1;
+        this.buyItem(idx);
+      }
+      if (e.code === 'KeyH' && !e.repeat && !this.running) this.ui.showHelp();
+    });
+
+    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    window.addEventListener('blur', () => this.keys.clear());
+
+    // Câmera: pointer lock quando disponível; arrastar o mouse como alternativa
+    document.addEventListener('mousemove', (e) => {
+      const locked = document.pointerLockElement === this.canvas;
+      if (!locked && !this.dragging) return;
+      if (!this.canPlay()) return;
+
+      let dx;
+      let dy;
+      if (locked) {
+        dx = e.movementX || 0;
+        dy = e.movementY || 0;
+      } else {
+        dx = e.clientX - this.lastMouseX;
+        dy = e.clientY - this.lastMouseY;
+        this.lastMouseX = e.clientX;
+        this.lastMouseY = e.clientY;
+        // arrasto precisa de um pouco mais de sensibilidade que o pointer lock
+        dx *= 2.1;
+        dy *= 2.1;
+      }
+
+      this.cameraYaw -= dx * CONFIG.camera.sensitivity;
+      this.cameraPitch = clamp(
+        this.cameraPitch + dy * CONFIG.camera.sensitivity,
+        CONFIG.camera.minPitch,
+        CONFIG.camera.maxPitch
+      );
+    });
+
+    this.canvas.addEventListener('mousedown', (e) => {
+      if (!this.canPlay()) return;
+      this.dragging = true;
+      this.lastMouseX = e.clientX;
+      this.lastMouseY = e.clientY;
+      if (document.pointerLockElement !== this.canvas) this.requestLock();
+    });
+
+    window.addEventListener('mouseup', () => { this.dragging = false; });
+    window.addEventListener('blur', () => { this.dragging = false; });
+
+    this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    window.addEventListener('wheel', (e) => {
+      if (!this.running || this.blockingUI) return;
+      this.cameraDist = clamp(this.cameraDist + Math.sign(e.deltaY) * 0.4, 2.6, 7.5);
+    }, { passive: true });
+
+    window.addEventListener('beforeunload', () => {
+      if (this.running && this.state) this.save();
+    });
+  }
+
+  get blockingUI() {
+    return !!(this.ui && (this.ui.dialogueOpen || this.ui.shopOpen || this.ui.pauseOpen || this.ui.helpOpen));
+  }
+
+  canPlay() {
+    return this.running && !this.paused && !this.cutscene && !this.blockingUI;
+  }
+
+  requestLock() {
+    try {
+      const p = this.canvas.requestPointerLock?.();
+      if (p && p.catch) p.catch(() => {});
+    } catch {
+      /* alguns navegadores exigem clique — o jogador pode clicar na tela */
+    }
+  }
+
+  onEscape() {
+    if (!this.ui) return;
+    if (this.ui.helpOpen) {
+      this.ui.closeHelp();
+      return;
+    }
+    if (this.ui.shopOpen) {
+      this.closeShop();
+      return;
+    }
+    if (this.ui.dialogueOpen) {
+      this.ui.hideDialogue();
+      this.lastPrompt = null;
+      return;
+    }
+    if (this.ui.pauseOpen) {
+      this.resume();
+      return;
+    }
+    if (this.running) this.openPause();
+  }
+
+  openPause() {
+    if (!this.running || this.cutscene) return;
+    this.paused = true;
+    this.dragging = false;
+    this.keys.clear();
+    this.ui.setPrompt(null);
+    this.lastPrompt = null;
+    this.ui.showPause(this.state);
+    document.exitPointerLock?.();
+  }
+
+  resume() {
+    if (!this.running) return;
+    this.ui.hidePause();
+    this.paused = false;
+    this.lastPrompt = null;
+    this.requestLock();
+  }
+
+  closeShop() {
+    this.ui.closeShop();
+    this.lastPrompt = null;
+    this.requestLock();
+  }
+
+  onResize() {
+    this.camera.aspect = window.innerWidth / window.innerHeight;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+
+  // ---------- fluxo de jogo ----------
+  startNew(fromPause = false) {
+    this.state = this.defaultState();
+    this.riding = false;
+    this.cutscene = false;
+    this.paused = false;
+    this.running = true;
+    this.lowWarn = {};
+    this.player.teleport(this.city.spawn.x, this.city.spawn.y, this.city.spawn.z);
+    this.player.facing = 0;
+    this.player.group.rotation.y = 0;
+    this.player.setShirt(this.state.shirt);
+    this.bike.position.set(this.city.bikeSpawn.x, 0.02, this.city.bikeSpawn.z);
+    this.bike.heading = this.city.bikeSpawn.rot;
+    this.bike.group.rotation.y = this.bike.heading;
+    this.bike.speed = 0;
+    this.cameraYaw = this.city.spawnYaw;
+    this.cameraPitch = 0.26;
+    this.cameraDist = CONFIG.camera.distance;
+    this.currentDist = CONFIG.camera.distance;
+
+    this.ui.hideStart();
+    this.ui.hidePause();
+    this.ui.showHud();
+    this.syncHud(true);
+    this.requestLock();
+    this.save();
+
+    if (fromPause) this.ui.notify('Novo jogo iniciado. Boa sorte!', 'good');
+    else this.ui.notify('Bem-vindo! WASD para andar e arraste o mouse para olhar.', 'good');
+  }
+
+  loadAndStart() {
+    if (!this.load()) {
+      this.startNew();
+      return;
+    }
+    this.running = true;
+    this.paused = false;
+    this.cutscene = false;
+    this.ui.hideStart();
+    this.ui.showHud();
+    this.syncHud(true);
+    this.requestLock();
+    this.ui.notify('Bem-vindo de volta! Arraste o mouse para girar a câmera.', 'good');
+  }
+
+  save() {
+    if (!this.state) return;
+    const data = {
+      v: 1,
+      state: this.state,
+      player: {
+        x: this.player.position.x,
+        z: this.player.position.z,
+        facing: this.player.facing,
+      },
+      bike: {
+        x: this.bike.position.x,
+        z: this.bike.position.z,
+        rot: this.bike.heading,
+      },
+      savedAt: Date.now(),
+    };
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    } catch {
+      /* armazenamento indisponível */
+    }
+  }
+
+  load() {
+    let data;
+    try {
+      data = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    } catch {
+      return false;
+    }
+    if (!data || !data.state) return false;
+    const s = data.state;
+    this.state = this.defaultState();
+    this.state.money = Number.isFinite(s.money) ? s.money : CONFIG.start.money;
+    if (s.needs) {
+      for (const k of Object.keys(this.state.needs)) {
+        if (Number.isFinite(s.needs[k])) this.state.needs[k] = clamp(s.needs[k], 0, 100);
+      }
+    }
+    if (Number.isFinite(s.time)) this.state.time = clamp(s.time, 0, 23.999);
+    if (Number.isFinite(s.day)) this.state.day = Math.max(1, Math.floor(s.day));
+    if (s.cooldowns && typeof s.cooldowns === 'object') this.state.cooldowns = s.cooldowns;
+    if (s.talks) this.state.talks = s.talks;
+    if (s.shirt) {
+      this.state.shirt = s.shirt;
+      this.player.setShirt(s.shirt);
+    }
+    if (data.player && Number.isFinite(data.player.x)) {
+      this.player.teleport(data.player.x, 0.07, data.player.z);
+      this.player.facing = Number.isFinite(data.player.facing) ? data.player.facing : 0;
+      this.player.group.rotation.y = this.player.facing;
+    } else {
+      this.player.teleport(this.city.spawn.x, this.city.spawn.y, this.city.spawn.z);
+    }
+    if (data.bike) {
+      this.bike.position.set(data.bike.x, 0.02, data.bike.z);
+      this.bike.heading = data.bike.rot || 0;
+      this.bike.group.rotation.y = this.bike.heading;
+      this.bike.speed = 0;
+    }
+    this.cameraYaw = this.city.spawnYaw;
+    this.cameraPitch = 0.26;
+    this.snapCamera();
+    this.save();
+    return true;
+  }
+
+  // ---------- ações ----------
+  totalHours() {
+    return this.state.day * 24 + this.state.time;
+  }
+
+  advance(hours) {
+    const st = this.state;
+    st.time += hours;
+    while (st.time >= 24) {
+      st.time -= 24;
+      st.day += 1;
+    }
+    for (const key of ['hunger', 'thirst', 'sleep', 'hygiene']) {
+      const rate = CONFIG.needs[`${key}PerHour`] || 0;
+      st.needs[key] = clamp(st.needs[key] - rate * hours, 0, 100);
+    }
+  }
+
+  syncHud(force = false) {
+    if (!this.ui || !this.state) return;
+    if (!force) return;
+    this.ui.setClock(this.state.time, this.state.day);
+    this.ui.setMoney(this.state.money);
+    this.ui.setNeeds(this.state.needs);
+  }
+
+  openShop() {
+    this.ui.setPrompt(null);
+    this.lastPrompt = null;
+    this.keys.clear();
+    this.ui.openShop(SHOP_ITEMS, this.state.money, (idx) => this.buyItem(idx));
+    document.exitPointerLock?.();
+  }
+
+  buyItem(idx) {
+    const item = SHOP_ITEMS[idx];
+    if (!item) return;
+    if (this.state.money < item.price) {
+      this.ui.notify('Dinheiro insuficiente para essa compra.', 'warn');
+      return;
+    }
+    this.state.money -= item.price;
+    applyEffect(this.state.needs, item.effect);
+    this.ui.notify(`${item.name} — R$ ${item.price}`, 'good');
+    this.ui.updateShopMoney(this.state.money, SHOP_ITEMS);
+    this.syncHud(true);
+    this.save();
+  }
+
+  startJob(jobId) {
+    const job = JOBS[jobId] || JOBS.market;
+    const now = this.totalHours();
+    if ((this.state.cooldowns.job || 0) > now) {
+      this.ui.notify('Sem turno disponível agora. Volte mais tarde.', 'warn');
+      return;
+    }
+    this.advance(job.hours);
+    this.state.money += job.pay;
+    this.state.cooldowns.job = now + job.cooldown;
+    this.ui.notify(`${job.message}: +R$ ${job.pay}`, 'good');
+    this.syncHud(true);
+    this.save();
+  }
+
+  buyMeal() {
+    if (!canPay(this.state, RESTAURANT.price)) {
+      this.ui.notify('Sem dinheiro para comer aqui hoje.', 'warn');
+      return;
+    }
+    this.state.money -= RESTAURANT.price;
+    this.advance(RESTAURANT.hours);
+    applyEffect(this.state.needs, RESTAURANT.effect);
+    this.ui.notify(`${RESTAURANT.name} — R$ ${RESTAURANT.price}`, 'good');
+    this.syncHud(true);
+    this.save();
+  }
+
+  watchMovie() {
+    if (!canPay(this.state, CINEMA.price)) {
+      this.ui.notify('Ingresso custa R$ 24. Falta dinheiro.', 'warn');
+      return;
+    }
+    this.state.money -= CINEMA.price;
+    this.advance(CINEMA.hours);
+    this.ui.notify('Você assistiu a uma sessão no Cine Estrela.', 'good');
+    this.syncHud(true);
+    this.save();
+  }
+
+  buyClothes() {
+    if (!canPay(this.state, CLOTHES.price)) {
+      this.ui.notify('A camisa custa R$ 70. Volte quando puder.', 'warn');
+      return;
+    }
+    this.state.money -= CLOTHES.price;
+    let color = CLOTHES.colors[Math.floor(Math.random() * CLOTHES.colors.length)];
+    if (color === this.state.shirt) color = CLOTHES.colors[0];
+    this.state.shirt = color;
+    this.player.setShirt(color);
+    this.ui.notify('Camisa nova! Você está estiloso.', 'good');
+    this.syncHud(true);
+    this.save();
+  }
+
+  useFridge() {
+    const now = this.totalHours();
+    if ((this.state.cooldowns.fridge || 0) > now) {
+      this.ui.notify('A geladeira está vazia. Faça compras no mercado.', 'warn');
+      return;
+    }
+    this.state.cooldowns.fridge = now + 3;
+    this.state.needs.hunger = clamp(this.state.needs.hunger + 26, 0, 100);
+    this.state.needs.thirst = clamp(this.state.needs.thirst + 14, 0, 100);
+    this.ui.notify('Você comeu as sobras e bebeu água gelada.', 'good');
+    this.syncHud(true);
+    this.save();
+  }
+
+  useSink() {
+    const now = this.totalHours();
+    if ((this.state.cooldowns.sink || 0) > now) return;
+    this.state.cooldowns.sink = now + 0.5;
+    this.state.needs.thirst = clamp(this.state.needs.thirst + 34, 0, 100);
+    this.state.needs.hygiene = clamp(this.state.needs.hygiene + 6, 0, 100);
+    this.ui.notify('Água fresca da pia. Que alívio.', 'good');
+    this.syncHud(true);
+    this.save();
+  }
+
+  useShower() {
+    this.advance(0.35);
+    this.state.needs.hygiene = 100;
+    this.ui.notify('Banho tomado. Cheiroso para o resto do dia.', 'good');
+    this.syncHud(true);
+    this.save();
+  }
+
+  watchTv() {
+    const now = this.totalHours();
+    if ((this.state.cooldowns.tv || 0) > now) return;
+    this.state.cooldowns.tv = now + 0.8;
+    this.advance(0.8);
+    this.ui.notify('Você descansou vendo TV.', '');
+    this.syncHud(true);
+    this.save();
+  }
+
+  trainAtGym() {
+    this.advance(1.5);
+    this.state.needs.hygiene = clamp(this.state.needs.hygiene - 14, 0, 100);
+    this.ui.notify('Treino concluído! Sua roupa pede um banho.', 'good');
+    this.syncHud(true);
+    this.save();
+  }
+
+  playFootball() {
+    this.advance(1);
+    this.state.needs.hygiene = clamp(this.state.needs.hygiene - 10, 0, 100);
+    this.ui.notify('Você jogou bola no parque. Que tarde boa!', 'good');
+    this.syncHud(true);
+    this.save();
+  }
+
+  restAtFountain() {
+    this.advance(0.5);
+    this.ui.notify('Você descansou ouvindo a água da fonte.', '');
+    this.syncHud(true);
+    this.save();
+  }
+
+  async sleep() {
+    if (this.cutscene) return;
+    this.cutscene = true;
+    this.ui.setPrompt(null);
+    this.lastPrompt = null;
+    this.ui.fade(true);
+    await wait(650);
+    // acorda às 7h se dormir à noite; de dia, cochila no máximo até as 20h
+    const t = this.state.time;
+    let hours;
+    if (t >= 20) hours = (24 - t) + 7;
+    else if (t < 5) hours = 7 - t;
+    else hours = Math.min(8, 20 - t);
+    this.advance(hours);
+    this.state.needs.sleep = 100;
+    this.ui.notify(`Você dormiu ${hours.toFixed(1)}h e acordou renovado.`, 'good');
+    this.syncHud(true);
+    this.save();
+    await wait(250);
+    this.ui.fade(false);
+    this.cutscene = false;
+  }
+
+  onInteract() {
+    if (!this.ui) return;
+    if (this.ui.dialogueOpen) {
+      this.ui.advanceDialogue();
+      return;
+    }
+    if (!this.canPlay()) return;
+
+    if (this.riding) {
+      this.dismount();
+      return;
+    }
+    if (!this.focus) return;
+
+    if (this.focus.type === 'npc') {
+      const npc = this.focus.npc;
+      const total = (this.state.talks[npc.name] || 0) + 1;
+      this.state.talks[npc.name] = total;
+      const extra = total === 3 ? ' A gente já se conhece bem, hein?' : '';
+      this.ui.showDialogue(npc.name, [...npc.lines.slice(0, 3), extra].filter(Boolean));
+      this.ui.setPrompt(null);
+      this.lastPrompt = null;
+      this.save();
+      return;
+    }
+
+    if (this.focus.type === 'bike') {
+      this.mountBike();
+      return;
+    }
+
+    const item = this.focus.item;
+    if (!item) return;
+
+    switch (item.kind) {
+      case 'sleep': this.sleep(); break;
+      case 'fridge': this.useFridge(); break;
+      case 'sink': this.useSink(); break;
+      case 'shower': this.useShower(); break;
+      case 'tv': this.watchTv(); break;
+      case 'shop': this.openShop(); break;
+      case 'job': this.startJob(item.jobId); break;
+      case 'restaurant': this.buyMeal(); break;
+      case 'cinema': this.watchMovie(); break;
+      case 'clothes': this.buyClothes(); break;
+      case 'gym': this.trainAtGym(); break;
+      case 'football': this.playFootball(); break;
+      case 'fountain': this.restAtFountain(); break;
+      default: break;
+    }
+  }
+
+  mountBike() {
+    this.riding = true;
+    this.bike.speed = 0;
+    this.player.facing = this.bike.heading;
+    this.player.group.rotation.y = this.bike.heading;
+    this.cameraYaw = this.bike.heading + Math.PI;
+    this.lastPrompt = null;
+    this.ui.notify('Bicicleta: W acelera, S freia, A/D curva. E para descer.', '');
+  }
+
+  dismount() {
+    this.riding = false;
+    const h = this.bike.heading;
+    const rx = -Math.cos(h);
+    const rz = Math.sin(h);
+    this.player.teleport(this.bike.position.x + rx * 0.95, 0.07, this.bike.position.z + rz * 0.95);
+    this.player.facing = h;
+    this.player.group.rotation.y = h;
+    this.player.velocity.set(0, 0, 0);
+    this.bike.speed = 0;
+    this.lastPrompt = null;
+  }
+
+  // ---------- loop ----------
+  loop = () => {
+    requestAnimationFrame(this.loop);
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
+    this.lastFrame = now;
+    this.update(dt);
+    this.renderer.render(this.scene, this.camera);
+  };
+
+  update(dt) {
+    if (!this.state) return;
+
+    const blocked = !this.running || this.paused || this.cutscene || this.blockingUI;
+
+    if (blocked && !this.running) {
+      // tela inicial: câmera passeia devagar
+      this.cameraYaw += dt * 0.06;
+    }
+
+    if (!blocked) {
+      this.updateGameplay(dt);
+    }
+
+    this.updateCamera(dt);
+    this.sky.update(dt, this.state.time, this.player.position, this.camera);
+
+    const night = this.sky.nightFactor;
+    if (Math.abs(night - this.lastNight) > 0.01) {
+      this.lastNight = night;
+      this.traffic.setNight(night);
+    }
+    for (const mat of this.city.windowMats) mat.emissiveIntensity = night * 1.35;
+    if (this.city.lampMat) this.city.lampMat.emissiveIntensity = 0.1 + night * 2.2;
+    for (const light of this.city.lampLights) light.intensity = night * 42;
+    this.sky.setRain(this.weather.active ? 1 : 0);
+
+    this.ui.drawMinimap(this.city, this.player, this.npcs, this.bike);
+    this.hudTimer += dt;
+    if (this.hudTimer > 0.2) {
+      this.hudTimer = 0;
+      this.syncHud(true);
+    }
+  }
+
+  updateGameplay(dt) {
+    // tempo e necessidades
+    this.advance(dt * CONFIG.time.hoursPerSecond);
+
+    // clima
+    if (this.weather.update(dt, this.player.position)) {
+      this.ui.notify(this.weather.active ? 'Nuvens carregadas: vai chover na cidade.' : 'O sol voltou a aparecer.', this.weather.active ? 'warn' : 'good');
+    }
+
+    // controles
+    const controls = {
+      forward: (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) - (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0),
+      strafe: (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) - (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0),
+      run: this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'),
+    };
+
+    const low = Math.min(this.state.needs.hunger, this.state.needs.thirst);
+    let factor = 1;
+    if (low < 15) factor = 0.82;
+    if (this.state.needs.sleep < 10) factor *= 0.88;
+    this.player.speedFactor = factor;
+
+    if (this.riding) {
+      this.bike.update(dt, controls, this.city.colliders);
+      this.player.position.copy(this.bike.position);
+      this.player.position.y = 0.12;
+      this.player.group.rotation.y = this.bike.heading;
+      this.player.facing = this.bike.heading;
+      this.player.update(dt, controls, this.cameraYaw, this.city.colliders);
+    } else {
+      this.player.update(dt, controls, this.cameraYaw, this.city.colliders);
+      // limites do mundo
+      this.player.position.x = clamp(this.player.position.x, this.city.bounds.minX, this.city.bounds.maxX);
+      this.player.position.z = clamp(this.player.position.z, this.city.bounds.minZ, this.city.bounds.maxZ);
+    }
+
+    for (const npc of this.npcs) npc.update(dt);
+    this.traffic.update(dt);
+    this.updateFocus();
+    this.checkNeeds();
+
+    // salvamento automático
+    this.autosave += dt;
+    if (this.autosave > 20) {
+      this.autosave = 0;
+      this.save();
+    }
+  }
+
+  updateFocus() {
+    if (!this.running || this.paused || this.blockingUI || this.cutscene) {
+      this.focus = null;
+      if (this.lastPrompt !== null) {
+        this.ui.setPrompt(null);
+        this.lastPrompt = null;
+      }
+      return;
+    }
+
+    if (this.riding) {
+      this.focus = { type: 'dismount' };
+      if (this.lastPrompt !== 'Descer da bicicleta') {
+        this.ui.setPrompt('Descer da bicicleta');
+        this.lastPrompt = 'Descer da bicicleta';
+      }
+      return;
+    }
+
+    let best = null;
+    let bestScore = Infinity;
+
+    for (const npc of this.npcs) {
+      const d = Math.hypot(npc.position.x - this.player.position.x, npc.position.z - this.player.position.z);
+      if (d < 2.7) {
+        const score = d / 2.7;
+        if (score < bestScore) {
+          bestScore = score;
+          best = { type: 'npc', npc, label: `Conversar com ${npc.name}` };
+        }
+      }
+    }
+
+    for (const it of this.city.interactables) {
+      const d = Math.hypot(it.x - this.player.position.x, it.z - this.player.position.z);
+      if (d < it.radius) {
+        const score = d / it.radius - 0.18;
+        if (score < bestScore) {
+          bestScore = score;
+          best = { type: 'item', item: it, label: it.label };
+        }
+      }
+    }
+
+    const db = Math.hypot(this.bike.position.x - this.player.position.x, this.bike.position.z - this.player.position.z);
+    if (db < 2.5) {
+      const score = db / 2.5 - 0.05;
+      if (score < bestScore) {
+        bestScore = score;
+        best = { type: 'bike', label: 'Andar de bicicleta' };
+      }
+    }
+
+    this.focus = best;
+    const label = best ? best.label : null;
+    if (label !== this.lastPrompt) {
+      this.ui.setPrompt(label);
+      this.lastPrompt = label;
+    }
+
+    if (best && best.type === 'bike' && this.keys.has('KeyE')) {
+      // tratado no keydown; evita repetição
+    }
+  }
+
+  checkNeeds() {
+    for (const key of ['hunger', 'thirst', 'sleep', 'hygiene']) {
+      const v = this.state.needs[key];
+      if (v < 14 && !this.warned[key]) {
+        this.warned[key] = true;
+        const msgs = {
+          hunger: 'Você está com muita fome. Coma alguma coisa.',
+          thirst: 'Sua sede está alta. Beba água.',
+          sleep: 'Você está morrendo de sono. Vá para a cama.',
+          hygiene: 'Você precisa tomar um banho.',
+        };
+        this.ui.notify(msgs[key], 'bad');
+      } else if (v > 32) {
+        this.warned[key] = false;
+      }
+    }
+  }
+
+  // ---------- câmera ----------
+  snapCamera() {
+    this.updateCamera(1);
+    this.currentDist = this.cameraDist;
+  }
+
+  updateCamera(dt) {
+    const target = this.player.position.clone();
+    target.y += this.riding ? 1.55 : 1.48;
+
+    const cp = Math.cos(this.cameraPitch);
+    const dir = new THREE.Vector3(
+      Math.sin(this.cameraYaw) * cp,
+      Math.sin(this.cameraPitch),
+      Math.cos(this.cameraYaw) * cp
+    );
+
+    const desiredDist = this.riding ? this.cameraDist + 0.6 : this.cameraDist;
+    const desired = target.clone().addScaledVector(dir, desiredDist);
+
+    this.raycaster.set(target, dir);
+    this.raycaster.far = desiredDist + 0.2;
+    const hits = this.raycaster.intersectObjects(this.city.blockers, false);
+    let dist = desiredDist;
+    if (hits.length > 0) {
+      dist = Math.max(0.55, hits[0].distance - 0.28);
+    }
+
+    const lambda = hits.length > 0 ? 30 : 12;
+    this.currentDist = damp(this.currentDist, dist, lambda, dt);
+    this.camera.position.copy(target).addScaledVector(dir, this.currentDist);
+    this.camera.lookAt(target);
+
+    const targetFov = this.riding && Math.abs(this.bike.speed) > 2 ? 68 : 62;
+    this.camera.fov = damp(this.camera.fov, targetFov, 4, dt);
+    this.camera.updateProjectionMatrix();
+  }
+}
