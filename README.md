@@ -1,15 +1,25 @@
 # WORDBRASIL
 
-Simulador de vida em mundo aberto inspirado no Brasil. Este repositório contém a **demo jogável (v0.9)**, feita para rodar direto no navegador com WebGL, com **gráficos realistas**, **apartamento mobiliado**, uma **delegacia visitável**, **katana que só pesca peixes**, **ônibus da cidade** e um **carro pessoal dirigível**. As casas dos moradores ficam fechadas: **só o seu apartamento é acessível**.
+Simulador de vida em mundo aberto inspirado no Brasil. Este repositório contém a **demo jogável (v0.10)**, feita para rodar direto no navegador com WebGL, com **gráficos realistas**, **apartamento mobiliado**, uma **delegacia visitável**, **katana que só pesca peixes**, **ônibus da cidade** e um **carro pessoal dirigível**. As casas dos moradores ficam fechadas: **só o seu apartamento e a Mansão Aurora (depois de comprada) são acessíveis**.
 
 > **Jogue agora:** https://santosisabelle22-wq.github.io/wordbrasil/
 
 ---
 
+## Mansão Aurora (v0.10)
+
+- **Onde fica:** no quarteirão vizinho ao do apartamento, bem no meio da cidade. Dá para chegar a pé ou descer no ponto de ônibus da Praça Central.
+- **Quanto custa:** **R$ 500**. Aproxime-se do portão e aperte `E` para comprar. Se faltar dinheiro, o jogo avisa quanto falta e não desconta nada.
+- **Depois da compra:** o portão se abre, o letreiro muda para **VENDIDA · SUA CASA** e a mansão passa a ser sua casa. A compra fica salva no navegador.
+- **Interior completo:** sala com sofá e TV, mesa de jantar, cozinha com geladeira e pia, suíte com cama, banheiro com chuveiro, quadros, plantas e iluminação própria.
+- **Área externa:** jardim na frente com fonte e palmeiras, e piscina com deck atrás da casa.
+- **Interações:** dormir, comer/beber na geladeira, beber água na pia, tomar banho e assistir TV funcionam igual ao apartamento.
+- **Cidade preservada:** as casas dos outros moradores continuam fechadas; a mansão é a única nova residência acessível.
+
 ## Só a minha casa (v0.9)
 
 - **Casas dos moradores fechadas:** as portas das outras residências não abrem mais; chegar perto delas não mostra a opção de entrar.
-- **Seu apartamento:** o Edifício Aurora continua acessível, com cama, geladeira, pia, chuveiro, sofá e TV. É o único interior residencial que você pode usar.
+- **Seu apartamento:** o Edifício Aurora continua acessível, com cama, geladeira, pia, chuveiro, sofá e TV. Junto com a mansão comprada, é o único interior residencial que você pode usar.
 - **Roubo desativado:** sem acesso às casas, o nível de procurado e a cadeia ficam sem gatilho de roubo nesta versão. A delegacia continua visitável.
 - **Sem perder o carro e o ônibus:** todas as outras funções (carro, bicicleta, ônibus, trabalho, compras, pesca e delegacia) seguem funcionando.
 
@@ -83,7 +93,7 @@ A parte visual foi refeita para ficar o mais próximo possível de "vida real" d
 
 - Personagem em terceira pessoa: andar, correr, pular, câmera com mouse e colisão.
 - Apartamento pequeno mobiliado: cama, geladeira, pia, chuveiro, TV, mesa e banheiro.
-- Apartamento mobiliado e acessível (o único interior residencial); casas dos moradores ficam fechadas.
+- Apartamento mobiliado e acessível (junto com a Mansão Aurora comprável); casas dos moradores ficam fechadas.
 - Cidade brasileira fictícia com ruas, calçadas, casas, prédios, mercado, restaurante, loja de roupas, cinema, academia, praça, parque com campo de futebol e praia com mar.
 - 23 NPCs (moradores com rotas e personagens fixos com diálogos) e trânsito com 10 carros.
 - Ciclo de dia e noite com janelas acesas, postes, sol, lua e estrelas.

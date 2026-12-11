@@ -25,6 +25,8 @@ export const CLOTHES = {
   colors: ['#c0392b', '#2c5f91', '#d8b25c', '#8e5aa8', '#3b8c88', '#e07a3f', '#b0426f', '#2f7a55'],
 };
 
+export const MANSION_PRICE = 500;
+
 export const JOBS = {
   market: {
     name: 'Repositor de mercado',

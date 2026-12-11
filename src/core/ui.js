@@ -3,6 +3,7 @@ import { BUS_FARE } from '../systems/transit.js';
 
 const MAP_ICONS = {
   home: '🏠',
+  mansion: '🏰',
   market: '🛒',
   restaurant: '🍽️',
   park: '🌳',
@@ -364,6 +365,7 @@ export class UI {
       let fill = '#17493a';
       if (b.type === 'park' || b.type === 'square') fill = '#2a6b3a';
       else if (b.type === 'home') fill = '#245846';
+      else if (b.type === 'mansion') fill = '#4a3a24';
       else if (b.type === 'police') fill = '#24395c';
       else if (b.type !== 'residential') fill = '#2a5847';
       ctx.fillStyle = fill;

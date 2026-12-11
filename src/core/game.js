@@ -18,7 +18,7 @@ import { Bike } from '../entities/bike.js';
 import { PlayerCar } from '../entities/car.js';
 import { UI } from './ui.js';
 import {
-  SHOP_ITEMS, RESTAURANT, CINEMA, CLOTHES, JOBS, applyEffect, canPay,
+  SHOP_ITEMS, RESTAURANT, CINEMA, CLOTHES, JOBS, MANSION_PRICE, applyEffect, canPay,
 } from '../systems/economy.js';
 
 const SAVE_KEY = 'wordbrasil.save.v1';
@@ -174,6 +174,7 @@ export class Game {
       loot: {},
       wanted: 0,
       fishCaught: 0,
+      mansion: false,
     };
   }
 
@@ -432,6 +433,7 @@ export class Game {
     this.player.facing = 0;
     this.player.group.rotation.y = 0;
     this.player.setShirt(this.state.shirt);
+    if (this.city.setMansionOwned) this.city.setMansionOwned(false);
     this.bike.position.set(this.city.bikeSpawn.x, 0.02, this.city.bikeSpawn.z);
     this.bike.heading = this.city.bikeSpawn.rot;
     this.bike.group.rotation.y = this.bike.heading;
@@ -541,6 +543,8 @@ export class Game {
     if (s.loot && typeof s.loot === 'object') this.state.loot = s.loot;
     if (Number.isFinite(s.wanted)) this.state.wanted = clamp(s.wanted, 0, 100);
     if (Number.isFinite(s.fishCaught)) this.state.fishCaught = Math.max(0, Math.floor(s.fishCaught));
+    this.state.mansion = !!s.mansion;
+    if (this.city.setMansionOwned) this.city.setMansionOwned(this.state.mansion);
     if (s.shirt) {
       this.state.shirt = s.shirt;
       this.player.setShirt(s.shirt);
@@ -680,6 +684,27 @@ export class Game {
     this.state.shirt = color;
     this.player.setShirt(color);
     this.ui.notify('Camisa nova! Você está estiloso.', 'good');
+    this.syncHud(true);
+    this.save();
+  }
+
+  buyMansion() {
+    if (this.state.mansion) {
+      this.ui.notify('A Mansão Aurora já é sua. O portão está aberto.', 'good');
+      return;
+    }
+    if (!canPay(this.state, MANSION_PRICE)) {
+      const missing = Math.ceil(MANSION_PRICE - this.state.money);
+      this.ui.notify(`A Mansão Aurora custa R$ ${MANSION_PRICE}. Faltam R$ ${missing}.`, 'warn');
+      return;
+    }
+    this.state.money -= MANSION_PRICE;
+    this.state.mansion = true;
+    if (this.city.setMansionOwned) this.city.setMansionOwned(true);
+    this.ui.notify('Parabéns! A Mansão Aurora é sua. O portão está aberto.', 'good');
+    this.focus = null;
+    this.lastPrompt = null;
+    this.ui.setPrompt(null);
     this.syncHud(true);
     this.save();
   }
@@ -844,6 +869,7 @@ export class Game {
       case 'gym': this.trainAtGym(); break;
       case 'football': this.playFootball(); break;
       case 'fountain': this.restAtFountain(); break;
+      case 'mansion': this.buyMansion(); break;
       case 'house': this.enterHouse(item); break;
       case 'houseExit': this.exitHouse(); break;
       case 'loot': this.collectLoot(item.lootItem); break;

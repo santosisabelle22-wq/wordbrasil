@@ -71,6 +71,7 @@ export function blockCenter(i, j) {
 
 export const BLOCK_TYPES = {
   '3,3': 'home',
+  '3,2': 'mansion',
   '4,3': 'market',
   '2,3': 'park',
   '3,4': 'restaurant',

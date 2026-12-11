@@ -32,6 +32,7 @@ export function buildCity(scene) {
     puddles: null,
     waterBump: null,
     waterMesh: null,
+    mansion: null,
     parkedCars: [],
     spawn: new THREE.Vector3(0, 0.07, 12.2),
     spawnYaw: Math.PI,
@@ -620,6 +621,7 @@ export function buildCity(scene) {
       addCurb(x + 18.9, z, Math.PI / 2);
 
       if (type === 'home') buildApartment();
+      else if (type === 'mansion') buildMansion(x, z);
       else if (type === 'market') buildMarket(x, z);
       else if (type === 'park') buildPark(x, z);
       else if (type === 'square') buildSquare(x, z);
@@ -956,6 +958,377 @@ export function buildCity(scene) {
 
     // cômoda
     box(1.8, 0.85, 0.5, 1.0, 0.5, 6.55, new THREE.MeshStandardMaterial({ color: 0x7d5a3c, roughness: 0.85 }), { collide: true });
+  }
+
+  // ---------- MANSÃO AURORA ----------
+  function buildMansion(x, z) {
+    const frontZ = z + 15;              // portão no limite da quadra
+    const houseFront = z + 2.5;
+    const houseBack = z - 9.5;
+    const houseZ = (houseFront + houseBack) / 2;
+    const W = 21;
+    const D = 12;
+    const H = 6.4;
+
+    const stoneMat = new THREE.MeshStandardMaterial({ map: clone(texConcrete, 4, 2), color: 0xefe6d8, roughness: 0.84 });
+    const stoneDark = new THREE.MeshStandardMaterial({ color: 0x8b7e6c, roughness: 0.82 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x2b2a26, roughness: 0.48, metalness: 0.5 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xf3eee4, roughness: 0.82 });
+    const warmWood = new THREE.MeshStandardMaterial({ color: 0x8b5c38, roughness: 0.55 });
+    const floorMat = new THREE.MeshStandardMaterial({ map: clone(texWood, 7, 4), roughness: 0.45 });
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0x9ec3cf, roughness: 0.06, metalness: 0.28,
+      transparent: true, opacity: 0.42, emissive: 0xffd39a, emissiveIntensity: 0,
+    });
+    const poolMat = new THREE.MeshStandardMaterial({
+      color: 0x2b9ab3, roughness: 0.08, metalness: 0.25,
+      transparent: true, opacity: 0.86, emissive: 0x0d4e5e, emissiveIntensity: 0.25,
+    });
+    city.windowMats.push(glassMat);
+
+    // ---------- muro, portão e venda ----------
+    const fenceRun = (cx, cz, w, d) => {
+      box(w, 1.05, d, cx, 0.55, cz, stoneMat);
+      box(w + 0.12, 0.12, d + 0.12, cx, 1.12, cz, stoneDark, { castShadow: false });
+      addCollider(cx, cz, w, d, 0, 1.18);
+    };
+    const gateGap = 2.38;
+    const sideLen = 29;
+    const frontLen = (29 - gateGap * 2) / 2;
+    fenceRun(x - (gateGap + frontLen / 2), frontZ, frontLen, 0.34);
+    fenceRun(x + (gateGap + frontLen / 2), frontZ, frontLen, 0.34);
+    fenceRun(x - 14.5, z, 0.34, sideLen);
+    fenceRun(x + 14.5, z, 0.34, sideLen);
+    fenceRun(x, z - 15, 29.2, 0.34);
+
+    for (const [px, pz] of [[-14.5, frontZ], [-gateGap, frontZ], [gateGap, frontZ], [14.5, frontZ], [-14.5, z - 15], [14.5, z - 15]]) {
+      box(0.62, 1.55, 0.62, x + px, 0.78, pz, stoneDark);
+      box(0.78, 0.14, 0.78, x + px, 1.62, pz, trimMat, { castShadow: false });
+      addCollider(x + px, pz, 0.7, 0.7, 0, 1.7);
+    }
+
+    const saleTex = signTexture('MANSÃO AURORA', { bg: '#3b2418', fg: '#ffd166', sub: 'À VENDA · R$ 500' });
+    const ownedTex = signTexture('MANSÃO AURORA', { bg: '#173d30', fg: '#ffd166', sub: 'VENDIDA · SUA CASA' });
+    const saleSignMat = new THREE.MeshBasicMaterial({ map: saleTex, toneMapped: false });
+    const saleSign = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.15), saleSignMat);
+    saleSign.position.set(x - 5.7, 2.55, frontZ + 0.55);
+    scene.add(saleSign);
+    box(0.09, 3.1, 0.09, x - 7.6, 1.55, frontZ + 0.55, trimMat);
+    box(0.09, 3.1, 0.09, x - 3.8, 1.55, frontZ + 0.55, trimMat);
+
+    const gateCollider = makeAABB(x, frontZ, 4.8, 0.5, 0, 2.1);
+    city.colliders.push(gateCollider);
+    const gateLeaves = [];
+    for (const side of [-1, 1]) {
+      const leaf = new THREE.Group();
+      leaf.position.set(x + side * gateGap, 0, frontZ);
+      const leafW = 2.35;
+      for (let k = 0; k < 6; k++) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.075, 1.85, 0.075), trimMat);
+        bar.position.set(-side * (0.12 + k * ((leafW - 0.24) / 5)), 1.0, 0);
+        bar.castShadow = true;
+        leaf.add(bar);
+      }
+      for (const yy of [0.16, 1.82]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(leafW, 0.1, 0.09), trimMat);
+        rail.position.set(-side * leafW / 2, yy, 0);
+        rail.castShadow = true;
+        leaf.add(rail);
+      }
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), trimMat);
+      finial.position.set(-side * leafW / 2, 1.95, 0);
+      leaf.add(finial);
+      leaf.userData.side = side;
+      scene.add(leaf);
+      gateLeaves.push(leaf);
+    }
+    addInteractable('mansion', 'Comprar Mansão Aurora · R$ 500', x, frontZ + 1.2, 5.0);
+
+    // ---------- jardim da frente ----------
+    ground(3.4, 12.6, x, z + 8.55, matConcrete, 0.085);
+    for (const dx of [-11.8, 11.8]) {
+      box(1.0, 0.55, 9.0, x + dx, 0.32, z + 8.0, leafMats[1], { castShadow: false });
+    }
+    for (const dz of [-44, -40, -36]) {
+      box(2.2, 0.5, 0.9, x - 2.95, 0.3, dz, leafMats[2], { castShadow: false });
+    }
+    palm(x - 11.8, z + 13.2, 1.08);
+    palm(x + 11.8, z + 13.2, 1.12);
+
+    const fountainX = x - 6.4;
+    const fountainZ = z + 8.5;
+    const basin = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.35, 0.45, 20), stoneDark);
+    basin.position.set(fountainX, 0.28, fountainZ);
+    basin.castShadow = true;
+    basin.receiveShadow = true;
+    scene.add(basin);
+    const fountainWater = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.85, 0.06, 20), poolMat);
+    fountainWater.position.set(fountainX, 0.52, fountainZ);
+    scene.add(fountainWater);
+    box(0.62, 0.75, 0.62, fountainX, 0.78, fountainZ, stoneMat);
+    box(0.9, 0.12, 0.9, fountainX, 1.18, fountainZ, stoneDark, { castShadow: false });
+    addCollider(fountainX, fountainZ, 4.5, 4.5, 0, 1.25);
+
+    // ---------- piscina nos fundos ----------
+    ground(13, 5.6, x + 5.5, z - 12.0, stoneMat, 0.09);
+    const poolX = x + 5.2;
+    const poolZ = z - 12.4;
+    ground(9.2, 3.5, poolX, poolZ, poolMat, 0.14);
+    for (const [ox, oz, w, d] of [[0, -1.95, 9.6, 0.35], [0, 1.95, 9.6, 0.35], [-4.6, 0, 0.35, 4.25], [4.6, 0, 0.35, 4.25]]) {
+      box(w, 0.24, d, poolX + ox, 0.2, poolZ + oz, stoneMat, { castShadow: false });
+    }
+    addCollider(poolX, poolZ, 9.1, 3.4, 0, 1.25);
+    for (const [lx, lz] of [[x + 1.2, z - 13.8], [x + 9.2, z - 13.8]]) {
+      const lounger = box(0.7, 0.18, 2.0, lx, 0.28, lz, matWhite);
+      lounger.rotation.y = Math.PI / 2;
+    }
+
+    // ---------- casa ----------
+    ground(W - 0.3, D - 0.3, x, houseZ, floorMat, 0.1);
+    box(W + 0.8, 0.22, D + 0.8, x, -0.08, houseZ, stoneDark, { castShadow: false });
+
+    const wall = (w, d, h, wx, wz, mat = wallMat) => {
+      const m = box(w, h, d, wx, h / 2 + 0.07, wz, mat, { collide: false });
+      city.blockers.push(m);
+      addCollider(wx, wz, w, d, 0, h);
+      return m;
+    };
+    wall(W, 0.45, H, x, houseBack);
+    wall(0.45, D, H, x - W / 2, houseZ);
+    wall(0.45, D, H, x + W / 2, houseZ);
+    const doorHalf = 1.6;
+    wall((W / 2) - doorHalf, 0.45, H, x - (doorHalf + (W / 2 - doorHalf) / 2), houseFront);
+    wall((W / 2) - doorHalf, 0.45, H, x + (doorHalf + (W / 2 - doorHalf) / 2), houseFront);
+    const lintel = box(doorHalf * 2, H - 3.0, 0.45, x, 3.0 + (H - 3.0) / 2 + 0.07, houseFront, wallMat);
+    city.blockers.push(lintel);
+    addCollider(x, houseFront, doorHalf * 2, 0.45, 3.0, H);
+
+    // revestimento e janelas amplas
+    box(W + 0.15, 0.55, 0.14, x, 0.35, houseFront + 0.26, stoneDark, { castShadow: false });
+    for (const wx of [-6.6, 6.6]) {
+      const pane = box(5.9, 2.55, 0.06, x + wx, 2.05, houseFront + 0.24, glassMat, { castShadow: false });
+      pane.receiveShadow = false;
+      box(6.25, 0.14, 0.15, x + wx, 3.38, houseFront + 0.2, trimMat, { castShadow: false });
+      box(6.25, 0.14, 0.15, x + wx, 0.72, houseFront + 0.2, trimMat, { castShadow: false });
+      for (const dx of [-2.95, 0, 2.95]) {
+        box(0.12, 2.7, 0.18, x + wx + dx, 2.05, houseFront + 0.2, trimMat, { castShadow: false });
+      }
+    }
+    for (const sx of [-1, 1]) {
+      const pane = box(0.06, 2.2, 6.4, x + sx * (W / 2 + 0.24), 2.0, houseZ, glassMat, { castShadow: false });
+      pane.receiveShadow = false;
+      for (const dz of [-3.2, 0, 3.2]) {
+        box(0.18, 2.35, 0.12, x + sx * (W / 2 + 0.2), 2.0, houseZ + dz, trimMat, { castShadow: false });
+      }
+    }
+
+    // porta dupla de vidro, aberta para receber o jogador
+    for (const side of [-1, 1]) {
+      const leaf = new THREE.Group();
+      leaf.position.set(x + side * 0.08, 0.07, houseFront + 0.2);
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.65, 0.06), glassMat);
+      panel.position.set(side * 0.8, 1.4, 0);
+      panel.receiveShadow = false;
+      leaf.add(panel);
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.75, 0.09), trimMat);
+      edge.position.set(side * 1.58, 1.4, 0);
+      leaf.add(edge);
+      leaf.rotation.y = side * 0.55;
+      scene.add(leaf);
+    }
+    box(doorHalf * 2 + 0.3, 0.18, 0.45, x, 0.35, houseFront + 0.28, stoneDark, { castShadow: false });
+    ground(2.5, 1.4, x, houseFront + 1.0, matConcrete, 0.085);
+
+    const nameSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.4, 0.8),
+      new THREE.MeshBasicMaterial({ map: signTexture('MANSÃO AURORA', { bg: '#1c352d', fg: '#ffd166', sub: 'residência particular' }), toneMapped: false })
+    );
+    nameSign.position.set(x, 3.85, houseFront + 0.31);
+    scene.add(nameSign);
+
+    // telhado, pavimento superior e detalhes de fachada
+    box(W + 0.9, 0.38, D + 0.9, x, H + 0.23, houseZ, stoneDark);
+    const upper = box(14, 3.0, 4.6, x, H + 1.75, z - 7.2, wallMat);
+    city.blockers.push(upper);
+    box(14.4, 0.28, 4.9, x, H + 3.35, z - 7.2, stoneDark);
+    for (const wx of [-4.7, 0, 4.7]) {
+      const strip = box(2.9, 1.25, 0.08, x + wx, H + 1.9, z - 4.86, glassMat, { castShadow: false });
+      strip.receiveShadow = false;
+      box(3.1, 0.1, 0.12, x + wx, H + 2.58, z - 4.82, trimMat, { castShadow: false });
+    }
+    for (const dx of [-7.1, -2.4, 2.4, 7.1]) {
+      box(0.14, 3.05, 0.3, x + dx, H + 1.75, z - 4.9, warmWood, { castShadow: false });
+    }
+    for (const [dx, dz] of [[-10.2, houseFront + 0.1], [10.2, houseFront + 0.1]]) {
+      box(0.55, 4.4, 0.55, x + dx, 2.27, dz, stoneDark);
+    }
+    box(18, 0.22, 2.1, x, 4.65, houseFront + 1.15, stoneDark);
+    for (const dx of [-8.2, 8.2]) {
+      box(0.32, 4.6, 0.32, x + dx, 2.38, houseFront + 2.0, stoneMat);
+    }
+
+    // luzes de fachada que acendem à noite
+    for (const dx of [-2.3, 2.3]) {
+      const sconce = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), lampMat);
+      sconce.position.set(x + dx, 3.05, houseFront + 0.32);
+      scene.add(sconce);
+    }
+
+    // ---------- interiores da mansão ----------
+    const roomLight = new THREE.PointLight(0xffd9a6, 32, 22, 2);
+    roomLight.position.set(x, 4.3, z - 1.5);
+    scene.add(roomLight);
+    const kitchenLight = new THREE.PointLight(0xffe0b0, 12, 13, 2);
+    kitchenLight.position.set(x - 5.5, 3.2, z - 7.5);
+    scene.add(kitchenLight);
+    for (const [lx, lz] of [[x, z - 1.5], [x - 5.5, z - 7.5]]) {
+      const disc = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.38, 0.46, 0.1, 16),
+        new THREE.MeshStandardMaterial({ color: 0xfff2cf, emissive: 0xffd79a, emissiveIntensity: 1.6, roughness: 0.4 })
+      );
+      disc.position.set(lx, 5.65, lz);
+      scene.add(disc);
+    }
+
+    // sala de estar
+    const sofaMat = new THREE.MeshStandardMaterial({ color: 0x355a52, roughness: 0.95 });
+    box(1.15, 0.5, 3.2, x + 4.9, 0.33, z - 1.2, sofaMat, { collide: true });
+    box(0.28, 0.85, 3.2, x + 4.45, 0.72, z - 1.2, sofaMat);
+    box(1.15, 0.22, 0.34, x + 4.9, 0.7, z - 2.7, sofaMat, { castShadow: false });
+    box(1.15, 0.22, 0.34, x + 4.9, 0.7, z + 0.3, sofaMat, { castShadow: false });
+    const livingRug = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 3.4), new THREE.MeshStandardMaterial({ color: 0xc6b79d, roughness: 1 }));
+    livingRug.rotation.x = -Math.PI / 2;
+    livingRug.position.set(x + 6.8, 0.115, z - 1.2);
+    scene.add(livingRug);
+    box(1.0, 0.35, 1.9, x + 7.4, 0.28, z - 1.2, warmWood, { collide: true });
+    box(0.22, 1.15, 2.2, x + 10.35, 2.05, z - 1.2, new THREE.MeshStandardMaterial({ color: 0x090d0f, roughness: 0.25, metalness: 0.35, emissive: 0x0d2b34, emissiveIntensity: 0.75 }), { castShadow: false });
+    box(0.55, 0.55, 2.7, x + 10.1, 0.32, z - 1.2, warmWood, { collide: true });
+    addInteractable('tv', 'Assistir TV na mansão', x + 8.3, z - 1.2, 2.4);
+
+    // mesa de jantar
+    box(2.9, 0.1, 1.5, x + 0.1, 0.82, z - 4.1, warmWood);
+    for (const [dx, dz] of [[-1.25, -0.55], [1.25, -0.55], [-1.25, 0.55], [1.25, 0.55]]) {
+      box(0.09, 0.78, 0.09, x + 0.1 + dx, 0.42, z - 4.1 + dz, trimMat, { castShadow: false });
+    }
+    addCollider(x + 0.1, z - 4.1, 3.0, 1.6, 0, 0.86);
+    for (const [dx, dz] of [[-2.0, 0], [2.2, 0], [0, -1.3], [0, 1.3]]) {
+      box(0.55, 0.07, 0.55, x + 0.1 + dx, 0.5, z - 4.1 + dz, warmWood, { castShadow: false });
+      box(0.55, 0.62, 0.07, x + 0.1 + dx, 0.8, z - 4.1 + dz + (dz > 0 ? 0.25 : dz < 0 ? -0.25 : 0), warmWood, { castShadow: false });
+    }
+
+    // cozinha
+    box(7.0, 0.92, 0.72, x - 5.5, 0.53, z - 8.65, new THREE.MeshStandardMaterial({ color: 0xded6c8, roughness: 0.7 }), { collide: true });
+    box(7.08, 0.08, 0.78, x - 5.5, 1.02, z - 8.65, new THREE.MeshStandardMaterial({ color: 0x3b3e40, roughness: 0.28, metalness: 0.5 }), { castShadow: false });
+    box(0.64, 0.06, 0.46, x - 7.0, 1.04, z - 8.6, new THREE.MeshStandardMaterial({ color: 0x9aa3a6, roughness: 0.25, metalness: 0.7 }), { castShadow: false });
+    const tap = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.38, 6), matDarkMetal);
+    tap.position.set(x - 7.0, 1.25, z - 8.42);
+    scene.add(tap);
+    for (let i = 0; i < 4; i++) {
+      const burner = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.02, 10), matDarkMetal);
+      burner.position.set(x - 4.1 + (i % 2) * 0.45, 1.07, z - 8.75 + Math.floor(i / 2) * 0.28);
+      scene.add(burner);
+    }
+    addInteractable('sink', 'Beber água na cozinha', x - 7.0, z - 7.8, 2.1);
+    box(0.95, 1.9, 0.85, x - 9.75, 1.02, z - 7.2, new THREE.MeshStandardMaterial({ color: 0xe7e5df, roughness: 0.32, metalness: 0.25 }), { collide: true });
+    box(0.05, 0.55, 0.06, x - 9.27, 1.3, z - 7.2, matDarkMetal, { castShadow: false });
+    addInteractable('fridge', 'Abrir a geladeira da mansão', x - 9.1, z - 7.2, 2.1);
+    box(2.4, 0.95, 1.0, x - 5.4, 0.55, z - 5.9, new THREE.MeshStandardMaterial({ color: 0x6f5844, roughness: 0.65 }), { collide: true });
+    for (const dz of [-0.9, 0.9]) {
+      box(0.55, 0.9, 0.55, x - 7.0, 0.47, z - 5.9 + dz, matDarkMetal, { collide: true });
+    }
+
+    // suíte
+    box(2.5, 0.38, 2.25, x + 4.8, 0.28, z - 7.6, warmWood, { collide: true });
+    box(2.4, 0.26, 2.15, x + 4.8, 0.58, z - 7.6, new THREE.MeshStandardMaterial({ color: 0xe7e0d2, roughness: 0.9 }), { castShadow: false });
+    box(2.4, 0.12, 1.4, x + 4.8, 0.73, z - 7.35, new THREE.MeshStandardMaterial({ color: 0x8a5fa0, roughness: 1 }), { castShadow: false });
+    box(2.5, 1.0, 0.14, x + 4.8, 0.9, z - 8.75, warmWood);
+    for (const dx of [-1.55, 1.55]) {
+      box(0.55, 0.55, 0.5, x + 4.8 + dx, 0.3, z - 8.35, warmWood, { collide: true });
+    }
+    addInteractable('sleep', 'Dormir na suíte da mansão', x + 4.8, z - 6.1, 2.4);
+    const bedroomRug = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 3.0), new THREE.MeshStandardMaterial({ color: 0x6a4b45, roughness: 1 }));
+    bedroomRug.rotation.x = -Math.PI / 2;
+    bedroomRug.position.set(x + 4.8, 0.115, z - 6.3);
+    scene.add(bedroomRug);
+
+    // banheiro da suíte
+    box(0.26, 4.2, 2.8, x + 7.75, 2.1, z - 8.1, wallMat, { collide: true });
+    box(2.8, 4.2, 0.26, x + 9.05, 2.1, z - 5.35, wallMat, { collide: true });
+    box(1.15, 0.12, 1.15, x + 9.0, 0.15, z - 7.5, matTile, { castShadow: false });
+    for (const [dx, dz, w, d] of [[0, -0.6, 1.18, 0.05], [0, 0.6, 1.18, 0.05], [-0.6, 0, 0.05, 1.18]]) {
+      const pane = new THREE.Mesh(new THREE.BoxGeometry(w, 1.9, d), new THREE.MeshStandardMaterial({ color: 0xaad4dd, transparent: true, opacity: 0.3, roughness: 0.1, metalness: 0.2 }));
+      pane.position.set(x + 9.0 + dx, 1.12, z - 7.5 + dz);
+      scene.add(pane);
+    }
+    const showerHead = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.05, 0.1, 8), matDarkMetal);
+    showerHead.position.set(x + 9.0, 2.3, z - 7.8);
+    scene.add(showerHead);
+    addInteractable('shower', 'Tomar banho na mansão', x + 8.4, z - 6.5, 2.1);
+    box(1.2, 0.8, 0.55, x + 8.0, 0.48, z - 5.6, matWhite, { collide: true });
+    const bSink = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.05, 0.4), matTile);
+    bSink.position.set(x + 8.0, 0.92, z - 5.6);
+    scene.add(bSink);
+
+    // detalhes de luxo
+    for (const [dx, dz] of [[-8.4, z - 1.2], [1.0, z - 8.2]]) {
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.22, 0.55, 10), new THREE.MeshStandardMaterial({ color: 0x9b5a3c, roughness: 0.9 }));
+      pot.position.set(x + dx, 0.35, dz);
+      pot.castShadow = true;
+      scene.add(pot);
+      const plant = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 1), leafMats[1]);
+      plant.position.set(x + dx, 1.05, dz);
+      plant.castShadow = true;
+      scene.add(plant);
+    }
+    const art = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.1, 1.3),
+      new THREE.MeshBasicMaterial({ map: posterTexture('Aurora', '#234e42'), toneMapped: false })
+    );
+    art.position.set(x - 4.6, 2.8, z - 9.24);
+    scene.add(art);
+    const art2 = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.8, 2.2),
+      new THREE.MeshBasicMaterial({ map: posterTexture('Maré Alta', '#3f4f7a'), toneMapped: false })
+    );
+    art2.position.set(x + 10.24, 2.6, z - 6.8);
+    art2.rotation.y = -Math.PI / 2;
+    scene.add(art2);
+
+    city.mansion = {
+      x,
+      z,
+      center: { x, z: houseZ },
+      frontZ,
+      gateCollider,
+      gateLeaves,
+      saleSign,
+      saleSignMat,
+      saleTex,
+      ownedTex,
+      owned: false,
+    };
+
+    city.setMansionOwned = (owned) => {
+      const m = city.mansion;
+      if (!m) return;
+      m.owned = !!owned;
+      const idx = city.colliders.indexOf(m.gateCollider);
+      if (m.owned && idx >= 0) city.colliders.splice(idx, 1);
+      else if (!m.owned && idx < 0) city.colliders.push(m.gateCollider);
+
+      for (const leaf of m.gateLeaves) {
+        leaf.rotation.y = m.owned ? leaf.userData.side * 1.25 : 0;
+      }
+      m.saleSignMat.map = m.owned ? m.ownedTex : m.saleTex;
+      m.saleSignMat.needsUpdate = true;
+      m.saleSign.visible = true;
+
+      const spot = city.interactables.find((it) => it.kind === 'mansion');
+      if (spot) {
+        spot.label = m.owned ? 'Mansão Aurora · sua casa' : 'Comprar Mansão Aurora · R$ 500';
+        spot.radius = m.owned ? 0 : 5;
+      }
+    };
   }
 
   // ---------- MERCADO ----------
