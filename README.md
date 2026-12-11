@@ -1,6 +1,6 @@
 # WORDBRASIL
 
-Simulador de vida em mundo aberto inspirado no Brasil. Este repositório contém a **demo jogável (v0.4)**, feita para rodar direto no navegador com WebGL, com **gráficos realistas**, **casas visitáveis com bens para pegar** e **consequências para quem rouba**.
+Simulador de vida em mundo aberto inspirado no Brasil. Este repositório contém a **demo jogável (v0.5)**, feita para rodar direto no navegador com WebGL, com **gráficos realistas**, **casas visitáveis com bens para pegar**, **consequências para quem rouba** e uma **delegacia visitável**.
 
 > **Jogue agora:** https://santosisabelle22-wq.github.io/wordbrasil/
 
@@ -31,6 +31,15 @@ Para entregar algo **funcional e jogável de verdade**, sem depender de instala�
 - **Consequência:** ao sair da cadeia você paga uma multa de até R$ 30, o procurado volta a 0% e o relógio avança 5 horas.
 - **Delegacia:** fica na quadra central da cidade, com viatura, giroflex e uma conversa com o policial para consultar seu nível de procurado.
 - **Sem violência:** a cadeia é uma consequência pacífica do roubo; não há armas nem combate.
+
+## Delegacia visitável (v0.5)
+
+- **Entrar:** aproxime-se da porta da delegacia na quadra central e aperte `E`.
+- **Recepção:** o interior tem balcão de atendimento, policial de plantão, sala de espera, bebedouro e plantas.
+- **Conversa:** fale com o policial para consultar o nível de procurado e entender como a cadeia funciona.
+- **Celas:** dá para olhar o corredor de celas atrás das grades e ler o cartaz de procurados.
+- **Sair:** aperte `E` na porta de saída para voltar para a rua, no mesmo lugar de onde entrou.
+- **Salvamento seguro:** se salvar dentro da delegacia, ao continuar o jogo você reaparece do lado de fora.
 
 ## Gráficos realistas (v0.2)
 
@@ -117,6 +126,7 @@ src/
     city.js                cidade, apartamento, lojas, praia e mobiliário urbano
     interior.js            interiores mobiliados das casas, porta de saída e bens
     jail.js                cela da delegacia para quem é preso por roubo
+    policeInterior.js      recepção visitável da delegacia, policial e celas
     sky.js                 ciclo de dia/noite, sol, lua, estrelas e nuvens
     weather.js             chuva e ciclo de clima
     environment.js         mapa de ambiente/reflexos (IBL) gerado em tempo real

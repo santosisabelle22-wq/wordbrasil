@@ -8,6 +8,7 @@ import { createPostFX } from '../world/postfx.js';
 import { buildCity } from '../world/city.js';
 import { buildInterior } from '../world/interior.js';
 import { buildJail } from '../world/jail.js';
+import { buildPoliceInterior } from '../world/policeInterior.js';
 import { Player } from '../entities/player.js';
 import { NPC } from '../entities/npc.js';
 import { Traffic } from '../entities/traffic.js';
@@ -54,6 +55,7 @@ export class Game {
     this.lastWet = -1;
     this.inside = false;
     this.lastOutdoor = null;
+    this.inPolice = false;
     this.jailed = false;
     this.jailRemaining = 0;
     this.arrestTimer = null;
@@ -88,6 +90,7 @@ export class Game {
 
     this.interior = buildInterior(this.scene);
     this.jail = buildJail(this.scene);
+    this.policeInterior = buildPoliceInterior(this.scene);
 
     this.player = new Player(this.scene, this.city.spawn);
     this.player.facing = 0;
@@ -335,6 +338,7 @@ export class Game {
     this.running = true;
     this.lowWarn = {};
     this.exitHouse(true);
+    this.exitPolice(true);
     this.resetJail();
     this.player.floorY = 0.07;
     this.player.teleport(this.city.spawn.x, this.city.spawn.y, this.city.spawn.z);
@@ -378,7 +382,7 @@ export class Game {
 
   save() {
     if (!this.state) return;
-    const inside = (this.inside || this.jailed) && this.lastOutdoor;
+    const inside = (this.inside || this.inPolice || this.jailed) && this.lastOutdoor;
     const pos = inside ? this.lastOutdoor : this.player.position;
     const data = {
       v: 1,
@@ -412,8 +416,10 @@ export class Game {
     if (!data || !data.state) return false;
     const s = data.state;
     this.inside = false;
+    this.inPolice = false;
     this.lastOutdoor = null;
     this.interior.close();
+    this.policeInterior.close();
     this.jail.close();
     this.resetJail();
     this.player.floorY = 0.07;
@@ -712,7 +718,11 @@ export class Game {
       case 'house': this.enterHouse(item); break;
       case 'houseExit': this.exitHouse(); break;
       case 'loot': this.collectLoot(item.lootItem); break;
-      case 'police': this.visitPolice(); break;
+      case 'policeEntrance': this.enterPolice(); break;
+      case 'policeExit': this.exitPolice(); break;
+      case 'policeTalk': this.visitPolice(); break;
+      case 'policeCells': this.policeCells(); break;
+      case 'policeBoard': this.policeBoard(); break;
       default: break;
     }
   }
@@ -786,6 +796,77 @@ export class Game {
     }
   }
 
+  // ---------- delegacia ----------
+  enterPolice() {
+    if (this.inPolice) return;
+    this.lastOutdoor = {
+      x: this.player.position.x,
+      z: this.player.position.z,
+      facing: this.player.facing,
+      cameraYaw: this.cameraYaw,
+    };
+    this.policeInterior.open(this.city.police.x, this.city.police.z);
+    this.inPolice = true;
+    this.player.floorY = this.policeInterior.floorY;
+    this.player.teleport(this.policeInterior.spawn.x, this.policeInterior.floorY, this.policeInterior.spawn.z);
+    this.player.facing = Math.PI;
+    this.player.group.rotation.y = Math.PI;
+    this.cameraYaw = Math.PI;
+    this.focus = null;
+    this.lastPrompt = null;
+    this.ui.setPrompt(null);
+    this.ui.notify('Você entrou na delegacia. Fale com o policial no balcão.', '');
+    this.save();
+  }
+
+  exitPolice(silent = false) {
+    if (this.policeInterior) this.policeInterior.close();
+    if (!this.inPolice) {
+      this.player.floorY = 0.07;
+      return;
+    }
+    const out = this.lastOutdoor || {
+      x: this.city.spawn.x, z: this.city.spawn.z, facing: 0, cameraYaw: this.city.spawnYaw,
+    };
+    this.inPolice = false;
+    this.lastOutdoor = null;
+    this.player.floorY = 0.07;
+    this.player.teleport(out.x, 0.07, out.z);
+    this.player.facing = Number.isFinite(out.facing) ? out.facing : 0;
+    this.player.group.rotation.y = this.player.facing;
+    this.cameraYaw = Number.isFinite(out.cameraYaw) ? out.cameraYaw : Math.PI;
+    this.focus = null;
+    this.lastPrompt = null;
+    this.ui.setPrompt(null);
+    if (!silent) {
+      this.ui.notify('Você saiu da delegacia.', '');
+      this.save();
+    }
+  }
+
+  policeCells() {
+    this.ui.showDialogue('Celas', [
+      'Policial: Ali atrás ficam as celas de triagem.',
+      'Policial: Quem é pego roubando casas passa alguns minutos por aqui.',
+      'Policial: Depois paga a multa e volta para a rua.',
+    ]);
+    this.ui.setPrompt(null);
+    this.lastPrompt = null;
+  }
+
+  policeBoard() {
+    const wanted = Math.round(this.state.wanted || 0);
+    this.ui.showDialogue('Cartaz de procurados', [
+      'O cartaz lista os crimes mais comuns da semana: furto em residências.',
+      wanted > 0
+        ? `Seu nível de procurado agora é ${wanted}%. Melhor ficar esperto.`
+        : 'Você não aparece no cartaz. Continue assim.',
+      'Dica: o nível de procurado diminui sozinho com o tempo.',
+    ]);
+    this.ui.setPrompt(null);
+    this.lastPrompt = null;
+  }
+
   collectLoot(lootItem) {
     if (!lootItem || lootItem.collected) return;
     this.interior.collect(lootItem);
@@ -838,7 +919,9 @@ export class Game {
     await wait(700);
 
     this.interior.close();
+    this.policeInterior.close();
     this.inside = false;
+    this.inPolice = false;
     this.riding = false;
 
     const fine = Math.min(Math.round(this.state.money), 30);
@@ -1043,11 +1126,13 @@ export class Game {
     } else {
       const colliders = this.jailed
         ? this.jail.colliders
-        : this.inside
-          ? this.interior.colliders
-          : this.city.colliders;
+        : this.inPolice
+          ? this.policeInterior.colliders
+          : this.inside
+            ? this.interior.colliders
+            : this.city.colliders;
       this.player.update(dt, controls, this.cameraYaw, colliders);
-      if (!this.inside && !this.jailed) {
+      if (!this.inside && !this.jailed && !this.inPolice) {
         // limites do mundo
         this.player.position.x = clamp(this.player.position.x, this.city.bounds.minX, this.city.bounds.maxX);
         this.player.position.z = clamp(this.player.position.z, this.city.bounds.minZ, this.city.bounds.maxZ);
@@ -1105,6 +1190,26 @@ export class Game {
       if (insideLabel !== this.lastPrompt) {
         this.ui.setPrompt(insideLabel);
         this.lastPrompt = insideLabel;
+      }
+      return;
+    }
+
+    if (this.inPolice) {
+      for (const it of this.policeInterior.interactables) {
+        const d = Math.hypot(it.x - this.player.position.x, it.z - this.player.position.z);
+        if (d < it.radius) {
+          const score = d / it.radius - 0.18;
+          if (score < bestScore) {
+            bestScore = score;
+            best = { type: 'item', item: it, label: it.label };
+          }
+        }
+      }
+      this.focus = best;
+      const policeLabel = best ? best.label : null;
+      if (policeLabel !== this.lastPrompt) {
+        this.ui.setPrompt(policeLabel);
+        this.lastPrompt = policeLabel;
       }
       return;
     }
@@ -1194,9 +1299,11 @@ export class Game {
     this.raycaster.far = desiredDist + 0.2;
     const blockers = this.jailed
       ? this.jail.blockers
-      : this.inside
-        ? this.interior.blockers
-        : this.city.blockers;
+      : this.inPolice
+        ? this.policeInterior.blockers
+        : this.inside
+          ? this.interior.blockers
+          : this.city.blockers;
     const hits = this.raycaster.intersectObjects(blockers, false);
     let dist = desiredDist;
     if (hits.length > 0) {

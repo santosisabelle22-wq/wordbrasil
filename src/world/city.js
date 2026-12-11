@@ -734,7 +734,7 @@ export function buildCity(scene) {
       releaseZ: frontZ + 2.2,
     };
 
-    addInteractable('police', 'Delegacia / Cadeia', bx, frontZ + 1.2, 3.2);
+    addInteractable('policeEntrance', 'Entrar na delegacia', bx, frontZ + 1.2, 3.2);
   }
 
   // ---------- APARTAMENTO ----------

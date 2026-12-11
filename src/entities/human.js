@@ -9,6 +9,7 @@ export function createHuman(opts = {}) {
     hair = '#2a1d17',
     longHair = false,
     hat = false,
+    hatColor = '#1f4d3c',
     scale = 1,
   } = opts;
 
@@ -108,10 +109,10 @@ export function createHuman(opts = {}) {
   }
 
   if (hat) {
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.03, 12), new THREE.MeshStandardMaterial({ color: 0x1f4d3c, roughness: 0.9 }));
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.03, 12), new THREE.MeshStandardMaterial({ color: hatColor, roughness: 0.9 }));
     brim.position.y = 1.8;
     group.add(brim);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.16, 0.12, 12), new THREE.MeshStandardMaterial({ color: 0x1f4d3c, roughness: 0.9 }));
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.16, 0.12, 12), new THREE.MeshStandardMaterial({ color: hatColor, roughness: 0.9 }));
     cap.position.y = 1.86;
     group.add(cap);
   }
