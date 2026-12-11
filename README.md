@@ -1,8 +1,17 @@
 # WORDBRASIL
 
-Simulador de vida em mundo aberto inspirado no Brasil. Este repositório contém a **demo jogável (v0.8)**, feita para rodar direto no navegador com WebGL, com **gráficos realistas**, **casas visitáveis com bens para pegar**, **consequências para quem rouba**, uma **delegacia visitável**, **katana que só pesca peixes**, **ônibus da cidade** e um **carro pessoal dirigível**.
+Simulador de vida em mundo aberto inspirado no Brasil. Este repositório contém a **demo jogável (v0.9)**, feita para rodar direto no navegador com WebGL, com **gráficos realistas**, **apartamento mobiliado**, uma **delegacia visitável**, **katana que só pesca peixes**, **ônibus da cidade** e um **carro pessoal dirigível**. As casas dos moradores ficam fechadas: **só o seu apartamento é acessível**.
 
 > **Jogue agora:** https://santosisabelle22-wq.github.io/wordbrasil/
+
+---
+
+## Só a minha casa (v0.9)
+
+- **Casas dos moradores fechadas:** as portas das outras residências não abrem mais; chegar perto delas não mostra a opção de entrar.
+- **Seu apartamento:** o Edifício Aurora continua acessível, com cama, geladeira, pia, chuveiro, sofá e TV. É o único interior residencial que você pode usar.
+- **Roubo desativado:** sem acesso às casas, o nível de procurado e a cadeia ficam sem gatilho de roubo nesta versão. A delegacia continua visitável.
+- **Sem perder o carro e o ônibus:** todas as outras funções (carro, bicicleta, ônibus, trabalho, compras, pesca e delegacia) seguem funcionando.
 
 ---
 
@@ -14,7 +23,7 @@ Para entregar algo **funcional e jogável de verdade**, sem depender de instala�
 
 ---
 
-## Casas visitáveis e bens (v0.3)
+## Casas visitáveis e bens (v0.3 — desativado na v0.9)
 
 - **Entrar nas casas:** aproxime-se da porta de qualquer casa residencial e aperte `E`. O jogo carrega uma sala mobiliada de verdade (cama, sofá, TV, cozinha, geladeira, tapete, planta e quadro).
 - **Sair:** aperte `E` na porta de saída para voltar para a rua, exatamente de onde entrou.
@@ -23,7 +32,7 @@ Para entregar algo **funcional e jogável de verdade**, sem depender de instala�
 - **Interiores variados:** móveis, paredes, sofá, cama, tapete e piso (madeira ou cerâmica) mudam de casa para casa.
 - **Salvamento seguro:** se você salvar dentro de uma casa, ao continuar o jogo você reaparece na porta, do lado de fora.
 
-## Roubo, procurado e cadeia (v0.4)
+## Roubo, procurado e cadeia (v0.4 — desativado na v0.9)
 
 - **Roubo:** pegar bens dentro das casas conta como roubo e aumenta o nível de **procurado** (dinheiro +45%, lanche ou água +22%).
 - **Procurado:** a barra vermelha no canto da tela mostra o nível atual e esfria sozinha com o tempo enquanto você não é pego.
@@ -74,7 +83,7 @@ A parte visual foi refeita para ficar o mais próximo possível de "vida real" d
 
 - Personagem em terceira pessoa: andar, correr, pular, câmera com mouse e colisão.
 - Apartamento pequeno mobiliado: cama, geladeira, pia, chuveiro, TV, mesa e banheiro.
-- 41 casas residenciais visitáveis, com interior mobiliado e bens para pegar (uma vez por dia por casa).
+- Apartamento mobiliado e acessível (o único interior residencial); casas dos moradores ficam fechadas.
 - Cidade brasileira fictícia com ruas, calçadas, casas, prédios, mercado, restaurante, loja de roupas, cinema, academia, praça, parque com campo de futebol e praia com mar.
 - 23 NPCs (moradores com rotas e personagens fixos com diálogos) e trânsito com 10 carros.
 - Ciclo de dia e noite com janelas acesas, postes, sol, lua e estrelas.
@@ -94,7 +103,7 @@ A parte visual foi refeita para ficar o mais próximo possível de "vida real" d
 | `W` `A` `S` `D` | andar |
 | `Shift` | correr |
 | `Espaço` | pular |
-| `E` | interagir / conversar / entrar e sair de casas / pegar bens / entrar e sair do carro / descer da bicicleta |
+| `E` | interagir / conversar / entrar e sair do carro / descer da bicicleta |
 | `W` `A` `S` `D` (no carro) | acelerar, curvar, frear e engatar a ré |
 | Mouse | girar a câmera |
 | Roda do mouse | aproximar/afastar a câmera |

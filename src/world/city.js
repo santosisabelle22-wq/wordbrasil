@@ -282,11 +282,8 @@ export function buildCity(scene) {
     const doorMat = new THREE.MeshStandardMaterial({ color: pick(['#6b4a2f', '#3f5c4c', '#7a3b32', '#4a4f63']), roughness: 0.75 });
     box(1.05, 2.15, 0.12, x + w * 0.22, 1.12, z + d / 2 + 0.06, doorMat, { castShadow: false });
 
-    // porta de entrada visitável: E para entrar na casa
-    const houseId = `casa_${Math.round(x)}_${Math.round(z)}`;
-    addInteractable('house', 'Entrar na casa', x + w * 0.22, z + d / 2 + 0.5, 2.2, {
-      houseId, houseX: x, houseZ: z,
-    });
+    // casas de moradores ficam fechadas: apenas o apartamento do jogador é acessível
+    // (o apartamento do jogador tem interior próprio, construído em buildApartment)
 
     // varanda / toldo
     if (opts.porch !== false) {
