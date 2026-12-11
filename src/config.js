@@ -49,6 +49,15 @@ export const CONFIG = {
     steer: 1.9,
     radius: 0.45,
   },
+  car: {
+    maxSpeed: 16.5,
+    reverseSpeed: 4.5,
+    accel: 8.5,
+    brake: 20,
+    drag: 3.2,
+    steer: 1.55,
+    radius: 1.5,
+  },
 };
 
 // Centro de uma quadra (i, j) no mundo

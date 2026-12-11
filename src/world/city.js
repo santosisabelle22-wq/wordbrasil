@@ -7,6 +7,7 @@ import {
   flagTexture, posterTexture, waterTexture, foamTexture, surfaceBumpTexture,
 } from './textures.js';
 import { makeCar } from '../entities/traffic.js';
+import { BUS_STOPS } from '../systems/transit.js';
 
 const PALETTE = ['#d9c7ad', '#cdbaa2', '#e2d3bd', '#bda88f', '#d6c2a8', '#c8b49b', '#e6dac6', '#c3ae95'];
 const HOUSE_COLORS = ['#efdcb9', '#e6c8a8', '#d9c8a4', '#e8d2c0', '#cbd6bb', '#e4cfae', '#dcc3a9'];
@@ -35,6 +36,7 @@ export function buildCity(scene) {
     spawn: new THREE.Vector3(0, 0.07, 12.2),
     spawnYaw: Math.PI,
     bikeSpawn: { x: 3.4, z: 16.9, rot: 1.35 },
+    carSpawn: { x: 18, z: 27.1, rot: Math.PI / 2 },
     apartment: { minX: -6, maxX: 6, minZ: 6, maxZ: 14, doorX: 0, doorZ: 14 },
     bounds: { minX: -178, maxX: 203, minZ: -178, maxZ: 178 },
   };
@@ -407,7 +409,8 @@ export function buildCity(scene) {
     addCollider(x, z, 0.4, 0.4, 0, 0.8);
   }
 
-  function busStop(x, z) {
+  function busStop(stop) {
+    const { x, z } = stop;
     const g = new THREE.Group();
     for (const dx of [-1.8, 1.8]) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.6, 0.1), matDarkMetal);
@@ -425,13 +428,16 @@ export function buildCity(scene) {
     g.add(bench2);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.7), new THREE.MeshBasicMaterial({ map: signTexture('ÔNIBUS', { bg: '#0f4735', fg: '#ffd166' }) }));
     sign.position.set(0, 2.9, 0);
-    sign.rotation.y = 0;
     g.add(sign);
     g.position.set(x, 0, z);
     g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
     scene.add(g);
     addCollider(x - 1.8, z, 0.3, 0.3, 0, 2.6);
     addCollider(x + 1.8, z, 0.3, 0.3, 0, 2.6);
+
+    // ponto funcional: abre o painel de destinos da linha circular
+    addInteractable('bus', `Ponto de ônibus · ${stop.name}`, x, z + 1.4, 3.0, { stopId: stop.id });
+    city.mapBlocks.push({ x, z, type: 'bus-icon' });
   }
 
   function streetSign(x, z, text, ry = 0) {
@@ -1320,7 +1326,7 @@ export function buildCity(scene) {
   // =========================================================
   // MOBILIÁRIO PERTO DE CASA
   // =========================================================
-  busStop(10.5, 17.2);
+  for (const stop of BUS_STOPS) busStop(stop);
   trashCan(6.6, 16.8);
   hydrant(-3.2, 16.7);
   tree(-13, 16.5, 1.0);

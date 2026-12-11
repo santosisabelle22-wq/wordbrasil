@@ -1,6 +1,6 @@
 # WORDBRASIL
 
-Simulador de vida em mundo aberto inspirado no Brasil. Este repositório contém a **demo jogável (v0.6)**, feita para rodar direto no navegador com WebGL, com **gráficos realistas**, **casas visitáveis com bens para pegar**, **consequências para quem rouba**, uma **delegacia visitável** e uma **katana que só pesca peixes**.
+Simulador de vida em mundo aberto inspirado no Brasil. Este repositório contém a **demo jogável (v0.8)**, feita para rodar direto no navegador com WebGL, com **gráficos realistas**, **casas visitáveis com bens para pegar**, **consequências para quem rouba**, uma **delegacia visitável**, **katana que só pesca peixes**, **ônibus da cidade** e um **carro pessoal dirigível**.
 
 > **Jogue agora:** https://santosisabelle22-wq.github.io/wordbrasil/
 
@@ -50,6 +50,11 @@ Para entregar algo **funcional e jogável de verdade**, sem depender de instala�
 - **Sair:** aperte `E` na porta de saída para voltar para a rua, no mesmo lugar de onde entrou.
 - **Salvamento seguro:** se salvar dentro da delegacia, ao continuar o jogo você reaparece do lado de fora.
 
+- **Carro pessoal (v0.8):** o carro vermelho fica estacionado na rua em frente ao apartamento. Aperte `E` perto dele para entrar, `W` para acelerar, `S` para frear/engatar a ré, `A`/`D` para curvar e `E` para descer.
+- **Faróis automáticos:** à noite os faróis e lanternas do carro acendem sozinhos, com feixe de luz no asfalto.
+- **Ônibus da cidade (v0.7):** são 9 pontos espalhados pela cidade. Em qualquer ponto, aperte `E`, escolha o destino e pague a tarifa de R$ 4,00; a viagem avança o relógio conforme a distância.
+- **Carro e salvamento:** a posição e a direção do carro ficam salvas. Ao continuar o jogo, você reaparece ao lado dele.
+
 ## Gráficos realistas (v0.2)
 
 A parte visual foi refeita para ficar o mais próximo possível de "vida real" dentro das limitações de gráficos procedurais (sem texturas ou modelos externos):
@@ -78,6 +83,7 @@ A parte visual foi refeita para ficar o mais próximo possível de "vida real" d
 - Dinheiro, compras no mercado, refeição no restaurante, cinema, roupas, treino, futebol e descanso.
 - Trabalho no mercado com salário, duração e intervalo entre turnos.
 - Bicicleta: montar, pedalar, frear, curvar e descer.
+- Carro pessoal: entrar, acelerar, frear, ré, curvar, faróis noturnos e descer.
 - HUD com relógio, dia, dinheiro, necessidades e minimapa.
 - Salvamento automático no navegador (`localStorage`), menu de pausa e guia de controles.
 
@@ -88,7 +94,8 @@ A parte visual foi refeita para ficar o mais próximo possível de "vida real" d
 | `W` `A` `S` `D` | andar |
 | `Shift` | correr |
 | `Espaço` | pular |
-| `E` | interagir / conversar / entrar e sair de casas / pegar bens / descer da bicicleta |
+| `E` | interagir / conversar / entrar e sair de casas / pegar bens / entrar e sair do carro / descer da bicicleta |
+| `W` `A` `S` `D` (no carro) | acelerar, curvar, frear e engatar a ré |
 | Mouse | girar a câmera |
 | Roda do mouse | aproximar/afastar a câmera |
 | `1`–`4` | comprar item no mercado |

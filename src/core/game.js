@@ -10,10 +10,12 @@ import { buildInterior } from '../world/interior.js';
 import { buildJail } from '../world/jail.js';
 import { buildPoliceInterior } from '../world/policeInterior.js';
 import { buildFish } from '../world/fish.js';
+import { BUS_STOPS, BUS_FARE, findBusStop } from '../systems/transit.js';
 import { Player } from '../entities/player.js';
 import { NPC } from '../entities/npc.js';
 import { Traffic } from '../entities/traffic.js';
 import { Bike } from '../entities/bike.js';
+import { PlayerCar } from '../entities/car.js';
 import { UI } from './ui.js';
 import {
   SHOP_ITEMS, RESTAURANT, CINEMA, CLOTHES, JOBS, applyEffect, canPay,
@@ -35,6 +37,7 @@ export class Game {
     this.paused = true;
     this.cutscene = false;
     this.riding = false;
+    this.driving = false;
     this.focus = null;
     this.lastPrompt = null;
     this.lastNight = -1;
@@ -62,6 +65,7 @@ export class Game {
     this.arrestTimer = null;
     this.policeT = 0;
     this.katanaHitTimer = null;
+    this.busStopId = null;
   }
 
   async init() {
@@ -100,6 +104,7 @@ export class Game {
     this.player.group.rotation.y = 0;
 
     this.bike = new Bike(this.scene, this.city.bikeSpawn);
+    this.car = new PlayerCar(this.scene, this.city.carSpawn);
 
     // moradores
     this.npcs = [];
@@ -199,11 +204,14 @@ export class Game {
       if (e.code === 'KeyF' && !e.repeat) this.swingKatana();
       if (e.code === 'Escape' && !e.repeat) this.onEscape();
       if (e.code === 'Space' && !e.repeat) {
-        if (this.canPlay() && !this.riding) this.player.jump();
+        if (this.canPlay() && !this.riding && !this.driving) this.player.jump();
       }
       if (this.ui.shopOpen && /^Digit[1-4]$/.test(e.code)) {
         const idx = Number(e.code.slice(5)) - 1;
         this.buyItem(idx);
+      }
+      if (this.ui.busOpen && /^Digit[1-9]$/.test(e.code)) {
+        this.travelBus(Number(e.code.slice(5)) - 1);
       }
       if (e.code === 'KeyH' && !e.repeat && !this.running) this.ui.showHelp();
     });
@@ -264,7 +272,7 @@ export class Game {
   }
 
   get blockingUI() {
-    return !!(this.ui && (this.ui.dialogueOpen || this.ui.shopOpen || this.ui.pauseOpen || this.ui.helpOpen));
+    return !!(this.ui && (this.ui.dialogueOpen || this.ui.shopOpen || this.ui.busOpen || this.ui.pauseOpen || this.ui.helpOpen));
   }
 
   canPlay() {
@@ -288,6 +296,10 @@ export class Game {
     }
     if (this.ui.shopOpen) {
       this.closeShop();
+      return;
+    }
+    if (this.ui.busOpen) {
+      this.closeBus();
       return;
     }
     if (this.ui.dialogueOpen) {
@@ -327,6 +339,73 @@ export class Game {
     this.requestLock();
   }
 
+  // ---------- ônibus (linha circular) ----------
+  openBus(stopId) {
+    this.ui.setPrompt(null);
+    this.lastPrompt = null;
+    this.keys.clear();
+    this.busStopId = stopId;
+    this.ui.openBus(BUS_STOPS, this.state.money, stopId, (idx) => this.travelBus(idx));
+    document.exitPointerLock?.();
+  }
+
+  closeBus() {
+    this.ui.closeBus();
+    this.busStopId = null;
+    this.lastPrompt = null;
+    this.requestLock();
+  }
+
+  async travelBus(index) {
+    if (!this.ui || !this.ui.busOpen || this.cutscene) return;
+    const dest = BUS_STOPS[index];
+    if (!dest) return;
+
+    const from = findBusStop(this.busStopId);
+    if (from && from.id === dest.id) {
+      this.ui.notify('Você já está neste ponto de ônibus.', 'warn');
+      return;
+    }
+    if (this.state.money < BUS_FARE) {
+      this.ui.notify(`A tarifa é R$ ${BUS_FARE},00. Dinheiro insuficiente.`, 'warn');
+      return;
+    }
+
+    const distance = from ? Math.hypot(dest.x - from.x, dest.z - from.z) : 0;
+    const hours = 0.25 + Math.min(1.1, distance / 500);
+
+    this.state.money -= BUS_FARE;
+    this.ui.closeBus();
+    this.ui.fade(true);
+    this.cutscene = true;
+    this.keys.clear();
+    this.focus = null;
+    this.lastPrompt = null;
+    this.ui.setPrompt(null);
+    this.ui.notify('Você embarcou no Circular. Boa viagem!', '');
+    this.syncHud(true);
+
+    await wait(650);
+
+    this.player.floorY = 0.07;
+    this.player.teleport(dest.arrivalX, 0.07, dest.arrivalZ);
+    this.player.facing = dest.facing;
+    this.player.group.rotation.y = dest.facing;
+    this.cameraYaw = dest.cameraYaw;
+    this.cameraPitch = 0.24;
+    this.advance(hours);
+    this.busStopId = null;
+
+    this.syncHud(true);
+    this.save();
+    this.ui.notify(`Você chegou em ${dest.name} (${hours.toFixed(1)}h de viagem).`, 'good');
+    await wait(250);
+    this.ui.fade(false);
+    this.cutscene = false;
+    this.lastPrompt = null;
+    this.requestLock();
+  }
+
   onResize() {
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
@@ -338,6 +417,7 @@ export class Game {
   startNew(fromPause = false) {
     this.state = this.defaultState();
     this.riding = false;
+    this.driving = false;
     this.cutscene = false;
     this.paused = false;
     this.running = true;
@@ -356,6 +436,8 @@ export class Game {
     this.bike.heading = this.city.bikeSpawn.rot;
     this.bike.group.rotation.y = this.bike.heading;
     this.bike.speed = 0;
+    if (this.car) this.car.reset(this.city.carSpawn);
+    this.player.group.visible = true;
     this.cameraYaw = this.city.spawnYaw;
     this.cameraPitch = 0.26;
     this.cameraDist = CONFIG.camera.distance;
@@ -390,19 +472,34 @@ export class Game {
   save() {
     if (!this.state) return;
     const inside = (this.inside || this.inPolice || this.jailed) && this.lastOutdoor;
-    const pos = inside ? this.lastOutdoor : this.player.position;
+    let pos = inside ? this.lastOutdoor : this.player.position;
+    let facing = inside ? this.lastOutdoor.facing : this.player.facing;
+    if (!inside && this.driving && this.car) {
+      // salva ao lado do carro para não reaparecer dentro da lataria
+      const h = this.car.heading;
+      pos = {
+        x: this.car.position.x + Math.cos(h) * 1.75,
+        z: this.car.position.z - Math.sin(h) * 1.75,
+      };
+      facing = h;
+    }
     const data = {
       v: 1,
       state: this.state,
       player: {
         x: pos.x,
         z: pos.z,
-        facing: inside ? this.lastOutdoor.facing : this.player.facing,
+        facing,
       },
       bike: {
         x: this.bike.position.x,
         z: this.bike.position.z,
         rot: this.bike.heading,
+      },
+      car: {
+        x: this.car.position.x,
+        z: this.car.position.z,
+        rot: this.car.heading,
       },
       savedAt: Date.now(),
     };
@@ -461,6 +558,19 @@ export class Game {
       this.bike.group.rotation.y = this.bike.heading;
       this.bike.speed = 0;
     }
+    if (this.car) {
+      if (data.car) {
+        this.car.position.set(data.car.x, 0.02, data.car.z);
+        this.car.heading = data.car.rot || 0;
+        this.car.group.rotation.y = this.car.heading;
+        this.car.speed = 0;
+      } else {
+        this.car.reset(this.city.carSpawn);
+      }
+    }
+    this.riding = false;
+    this.driving = false;
+    this.player.group.visible = true;
     this.cameraYaw = this.city.spawnYaw;
     this.cameraPitch = 0.26;
     this.snapCamera();
@@ -688,6 +798,10 @@ export class Game {
       this.dismount();
       return;
     }
+    if (this.driving) {
+      this.dismountCar();
+      return;
+    }
     if (!this.focus) return;
 
     if (this.focus.type === 'npc') {
@@ -707,6 +821,11 @@ export class Game {
       return;
     }
 
+    if (this.focus.type === 'car') {
+      this.mountCar();
+      return;
+    }
+
     const item = this.focus.item;
     if (!item) return;
 
@@ -717,6 +836,7 @@ export class Game {
       case 'shower': this.useShower(); break;
       case 'tv': this.watchTv(); break;
       case 'shop': this.openShop(); break;
+      case 'bus': this.openBus(item.stopId); break;
       case 'job': this.startJob(item.jobId); break;
       case 'restaurant': this.buyMeal(); break;
       case 'cinema': this.watchMovie(); break;
@@ -737,7 +857,7 @@ export class Game {
   }
 
   swingKatana() {
-    if (!this.canPlay() || this.riding || this.inside || this.inPolice || this.jailed) return;
+    if (!this.canPlay() || this.riding || this.driving || this.inside || this.inPolice || this.jailed) return;
     if (!this.player.swingKatana()) return;
     this.katanaHitTimer = 0.16;
   }
@@ -780,6 +900,38 @@ export class Game {
     this.player.group.rotation.y = h;
     this.player.velocity.set(0, 0, 0);
     this.bike.speed = 0;
+    this.lastPrompt = null;
+  }
+
+  // ---------- carro ----------
+  mountCar() {
+    this.driving = true;
+    this.riding = false;
+    this.car.speed = 0;
+    this.player.group.visible = false;
+    this.player.facing = this.car.heading;
+    this.player.group.rotation.y = this.car.heading;
+    this.cameraYaw = this.car.heading + Math.PI;
+    this.cameraPitch = 0.24;
+    this.lastPrompt = null;
+    this.ui.notify('Carro: W acelera, S freia/ré, A/D curva. E para descer.', '');
+  }
+
+  dismountCar() {
+    this.driving = false;
+    const h = this.car.heading;
+    const sideX = -Math.cos(h);
+    const sideZ = Math.sin(h);
+    this.player.teleport(
+      clamp(this.car.position.x + sideX * 1.9, this.city.bounds.minX, this.city.bounds.maxX),
+      0.07,
+      clamp(this.car.position.z + sideZ * 1.9, this.city.bounds.minZ, this.city.bounds.maxZ)
+    );
+    this.player.facing = h;
+    this.player.group.rotation.y = h;
+    this.player.velocity.set(0, 0, 0);
+    this.player.group.visible = true;
+    this.car.speed = 0;
     this.lastPrompt = null;
   }
 
@@ -956,6 +1108,8 @@ export class Game {
     this.inside = false;
     this.inPolice = false;
     this.riding = false;
+    this.driving = false;
+    this.player.group.visible = true;
 
     const fine = Math.min(Math.round(this.state.money), 30);
     this.state.money = Math.max(0, this.state.money - fine);
@@ -1049,6 +1203,7 @@ export class Game {
     if (Math.abs(night - this.lastNight) > 0.01) {
       this.lastNight = night;
       this.traffic.setNight(night);
+      if (this.car) this.car.setNight(night);
     }
     for (const mat of this.city.windowMats) mat.emissiveIntensity = night * 1.35;
     if (this.city.lampMat) this.city.lampMat.emissiveIntensity = 0.1 + night * 2.2;
@@ -1065,7 +1220,7 @@ export class Game {
 
     this.sky.setRain(this.weather.active ? 1 : 0);
 
-    this.ui.drawMinimap(this.city, this.player, this.npcs, this.bike);
+    this.ui.drawMinimap(this.city, this.player, this.npcs, this.bike, this.car);
     this.hudTimer += dt;
     if (this.hudTimer > 0.2) {
       this.hudTimer = 0;
@@ -1149,7 +1304,15 @@ export class Game {
     if (this.state.needs.sleep < 10) factor *= 0.88;
     this.player.speedFactor = factor;
 
-    if (this.riding) {
+    if (this.driving) {
+      this.car.update(dt, controls, this.city.colliders);
+      this.car.position.x = clamp(this.car.position.x, this.city.bounds.minX, this.city.bounds.maxX);
+      this.car.position.z = clamp(this.car.position.z, this.city.bounds.minZ, this.city.bounds.maxZ);
+      this.player.position.copy(this.car.position);
+      this.player.position.y = 0.12;
+      this.player.facing = this.car.heading;
+      this.player.group.rotation.y = this.car.heading;
+    } else if (this.riding) {
       this.bike.update(dt, controls, this.city.colliders);
       this.player.position.copy(this.bike.position);
       this.player.position.y = 0.12;
@@ -1208,6 +1371,15 @@ export class Game {
       if (this.lastPrompt !== 'Descer da bicicleta') {
         this.ui.setPrompt('Descer da bicicleta');
         this.lastPrompt = 'Descer da bicicleta';
+      }
+      return;
+    }
+
+    if (this.driving) {
+      this.focus = { type: 'dismountCar' };
+      if (this.lastPrompt !== 'Descer do carro') {
+        this.ui.setPrompt('Descer do carro');
+        this.lastPrompt = 'Descer do carro';
       }
       return;
     }
@@ -1286,6 +1458,15 @@ export class Game {
       }
     }
 
+    const dc = Math.hypot(this.car.position.x - this.player.position.x, this.car.position.z - this.player.position.z);
+    if (dc < 3.6) {
+      const score = dc / 3.6 - 0.04;
+      if (score < bestScore) {
+        bestScore = score;
+        best = { type: 'car', label: 'Entrar no carro' };
+      }
+    }
+
     this.focus = best;
     let label = best ? best.label : null;
     let promptKey = 'E';
@@ -1335,7 +1516,7 @@ export class Game {
 
   updateCamera(dt) {
     const target = this.player.position.clone();
-    target.y += this.riding ? 1.55 : 1.48;
+    target.y += this.driving ? 2.0 : this.riding ? 1.55 : 1.48;
 
     const cp = Math.cos(this.cameraPitch);
     const dir = new THREE.Vector3(
@@ -1344,7 +1525,11 @@ export class Game {
       Math.cos(this.cameraYaw) * cp
     );
 
-    const desiredDist = this.riding ? this.cameraDist + 0.6 : this.cameraDist;
+    const desiredDist = this.driving
+      ? this.cameraDist + 2.1
+      : this.riding
+        ? this.cameraDist + 0.6
+        : this.cameraDist;
     const desired = target.clone().addScaledVector(dir, desiredDist);
 
     this.raycaster.set(target, dir);
@@ -1367,7 +1552,11 @@ export class Game {
     this.camera.position.copy(target).addScaledVector(dir, this.currentDist);
     this.camera.lookAt(target);
 
-    const targetFov = this.riding && Math.abs(this.bike.speed) > 2 ? 68 : 62;
+    const targetFov = this.driving
+      ? (Math.abs(this.car.speed) > 6 ? 70 : 64)
+      : this.riding && Math.abs(this.bike.speed) > 2
+        ? 68
+        : 62;
     this.camera.fov = damp(this.camera.fov, targetFov, 4, dt);
     this.camera.updateProjectionMatrix();
   }

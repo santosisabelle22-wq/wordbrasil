@@ -1,4 +1,5 @@
 import { formatClock, money as fmtMoney } from '../utils.js';
+import { BUS_FARE } from '../systems/transit.js';
 
 const MAP_ICONS = {
   home: '🏠',
@@ -10,6 +11,7 @@ const MAP_ICONS = {
   cinema: '🎬',
   square: '⛲',
   police: '🚓',
+  'bus-icon': '🚌',
 };
 
 export class UI {
@@ -48,6 +50,11 @@ export class UI {
     this.shopItems = this.$('shop-items');
     this.shopMoney = this.$('shop-money');
 
+    this.busEl = this.$('bus');
+    this.busStopsEl = this.$('bus-stops');
+    this.busMoney = this.$('bus-money');
+    this.busSub = this.$('bus-sub');
+
     this.pauseEl = this.$('pause');
     this.pauseSub = this.$('pause-sub');
     this.helpEl = this.$('help');
@@ -63,6 +70,9 @@ export class UI {
     this.dialogueOpen = false;
     this.shopOpen = false;
     this.shopCallback = null;
+    this.busOpen = false;
+    this.busCallback = null;
+    this.busCurrentId = null;
     this.lastMap = 0;
 
     this.$('btn-play').addEventListener('click', () => this.handlers.onPlay?.());
@@ -232,6 +242,52 @@ export class UI {
     this.shopEl.classList.add('hidden');
   }
 
+  // ---------- ponto de ônibus ----------
+  openBus(stops, wallet, currentId, onTravel) {
+    this.busOpen = true;
+    this.busCallback = onTravel;
+    this.busCurrentId = currentId;
+    this.busStopsEl.innerHTML = '';
+
+    stops.forEach((stop, idx) => {
+      const here = stop.id === currentId;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'shop-item bus-item';
+      btn.dataset.index = idx;
+      btn.innerHTML = `
+        <span class="si-ico">${stop.icon}</span>
+        <span class="si-info"><b>${stop.name}</b><span>${here ? 'Você está aqui' : stop.sub}</span></span>
+        <span class="si-price">${here ? '—' : `R$ ${BUS_FARE}`}</span>
+        <kbd>${idx + 1}</kbd>
+      `;
+      btn.addEventListener('click', () => this.busCallback?.(idx));
+      this.busStopsEl.appendChild(btn);
+    });
+
+    this.busSub.textContent = `Tarifa única de R$ ${BUS_FARE},00. O ônibus faz a rota e o tempo passa.`;
+    this.updateBusMoney(wallet, stops);
+    this.busEl.classList.remove('hidden');
+  }
+
+  updateBusMoney(wallet, stops) {
+    this.busMoney.textContent = `R$ ${fmtMoney(wallet)}`;
+    [...this.busStopsEl.children].forEach((btn, idx) => {
+      const stop = stops?.[idx];
+      if (!stop) return;
+      const here = stop.id === this.busCurrentId;
+      btn.classList.toggle('here', here);
+      btn.classList.toggle('disabled', here || wallet < BUS_FARE);
+    });
+  }
+
+  closeBus() {
+    this.busOpen = false;
+    this.busCallback = null;
+    this.busCurrentId = null;
+    this.busEl.classList.add('hidden');
+  }
+
   // ---------- pausa / ajuda ----------
   showPause(state) {
     this.pauseSub.textContent = `Dia ${state.day} · ${formatClock(state.time)} · R$ ${fmtMoney(state.money)}`;
@@ -263,7 +319,7 @@ export class UI {
   }
 
   // ---------- minimapa ----------
-  drawMinimap(city, player, npcs, bike, force = false) {
+  drawMinimap(city, player, npcs, bike, car, force = false) {
     const now = performance.now();
     if (!force && now - this.lastMap < 90) return;
     this.lastMap = now;
@@ -343,6 +399,17 @@ export class UI {
       ctx.beginPath();
       ctx.arc(toX(bike.position.x), toY(bike.position.z), 2.2, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // carro do jogador
+    if (car) {
+      ctx.fillStyle = '#d8433a';
+      ctx.strokeStyle = 'rgba(6,24,18,0.85)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(toX(car.position.x), toY(car.position.z), 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
     }
 
     // jogador

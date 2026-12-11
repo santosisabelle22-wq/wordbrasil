@@ -739,6 +739,22 @@ kbd {
 
 .shop-card { width: min(600px, 100%); }
 
+.bus-card { width: min(620px, 100%); }
+
+.bus-sub {
+  margin: -4px 0 14px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.bus-item.here {
+  border-color: rgba(255, 209, 102, 0.38);
+  background: rgba(255, 209, 102, 0.08);
+}
+
+.bus-item.here .si-price { color: var(--muted); }
+
 .shop-balance {
   font-size: 11px;
   color: var(--muted);

@@ -31,7 +31,7 @@
   <div id="start" class="screen start hidden">
     <div class="start-glow"></div>
     <header class="start-head">
-      <span class="chip">DEMO JOGÁVEL · v0.6 · KATANA E PEIXES</span>
+      <span class="chip">DEMO JOGÁVEL · v0.8 · CARRO PESSOAL</span>
       <h1>WORD<span>BRASIL</span></h1>
       <p class="tagline">Viva sua própria história numa cidade brasileira.</p>
       <p class="start-copy">
@@ -62,12 +62,13 @@
         <ul class="feat">
           <li>Apartamento mobiliado para começar</li>
           <li>Rua brasileira com mercado, praça e restaurante</li>
-          <li>NPCs, trânsito, bicicleta, dia e noite</li>
+          <li>NPCs, trânsito, bicicleta, carro, dia e noite</li>
           <li>Fome, sede, sono e higiene</li>
           <li>Trabalho, dinheiro e compras</li>
           <li>Roubo em casas, procurado e cadeia</li>
           <li>Delegacia visitável com recepção e celas</li>
           <li>Katana para pescar na praia (sem ferir ninguém)</li>
+          <li>Ônibus circular com 9 paradas pela cidade</li>
         </ul>
       </div>
     </div>
@@ -164,6 +165,22 @@
     </div>
   </div>
 
+  <!-- Ponto de ônibus -->
+  <div id="bus" class="modal hidden">
+    <div class="modal-card shop-card bus-card">
+      <header class="modal-head">
+        <div>
+          <span class="chip chip-yellow">PONTO DE ÔNIBUS</span>
+          <h2>Circular da Cidade</h2>
+        </div>
+        <div class="shop-balance">Seu dinheiro <b id="bus-money">R$ 0</b></div>
+      </header>
+      <p class="bus-sub" id="bus-sub"></p>
+      <div class="shop-items" id="bus-stops"></div>
+      <footer class="modal-foot"><span><kbd>1</kbd>–<kbd>9</kbd> viajar</span><span><kbd>Esc</kbd> sair</span></footer>
+    </div>
+  </div>
+
   <!-- Pausa -->
   <div id="pause" class="modal hidden">
     <div class="modal-card pause-card">
@@ -198,7 +215,7 @@
             <li><kbd>Mouse</kbd><span>arraste para girar a câmera</span></li>
             <li><kbd>Shift</kbd><span>correr</span></li>
             <li><kbd>Espaço</kbd><span>pular</span></li>
-            <li><kbd>E</kbd><span>interagir / conversar</span></li>
+            <li><kbd>E</kbd><span>interagir / conversar / entrar e sair do carro</span></li>
             <li><kbd>F</kbd><span>golpe de katana (só peixes)</span></li>
             <li><kbd>Esc</kbd><span>pausar</span></li>
           </ul>
@@ -211,11 +228,13 @@
             <li>O quadro de vagas fica ao lado do mercado.</li>
             <li>Dormir na cama restaura o sono.</li>
             <li>A bicicleta te leva mais rápido pela cidade.</li>
+            <li>O carro vermelho fica na rua em frente ao apartamento: aperte E para entrar e dirigir.</li>
             <li>Converse com os moradores: cada um tem sua história.</li>
             <li>Roubar bens nas casas aumenta o nível de procurado.</li>
             <li>Ao chegar a 100% de procurado, a polícia te leva para a cadeia.</li>
             <li>Entre na delegacia e converse com o policial no balcão.</li>
             <li>Na Praia do Sol, use F com a katana para pegar peixes.</li>
+            <li>Nos pontos de ônibus, aperte E para escolher um destino e viajar.</li>
           </ul>
         </div>
       </div>
