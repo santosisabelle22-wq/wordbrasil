@@ -29,6 +29,8 @@ export class UI {
     this.jailTime = this.$('jail-time');
     this.promptEl = this.$('prompt');
     this.promptText = this.$('prompt-text');
+    this.promptKey = this.$('prompt-key');
+    this.fishCount = this.$('fish-count');
     this.needEls = {};
     document.querySelectorAll('.need').forEach((el) => {
       this.needEls[el.dataset.need] = {
@@ -137,13 +139,18 @@ export class UI {
     this.jailEl.classList.add('hidden');
   }
 
-  setPrompt(text) {
+  setPrompt(text, key = 'E') {
     if (!text) {
       this.promptEl.classList.add('hidden');
     } else {
       this.promptEl.classList.remove('hidden');
       this.promptText.textContent = text;
+      if (this.promptKey) this.promptKey.textContent = key;
     }
+  }
+
+  setFish(count) {
+    if (this.fishCount) this.fishCount.textContent = String(Math.max(0, count || 0));
   }
 
   notify(text, type = '') {

@@ -31,7 +31,7 @@
   <div id="start" class="screen start hidden">
     <div class="start-glow"></div>
     <header class="start-head">
-      <span class="chip">DEMO JOGÁVEL · v0.5 · DELEGACIA VISITÁVEL</span>
+      <span class="chip">DEMO JOGÁVEL · v0.6 · KATANA E PEIXES</span>
       <h1>WORD<span>BRASIL</span></h1>
       <p class="tagline">Viva sua própria história numa cidade brasileira.</p>
       <p class="start-copy">
@@ -67,6 +67,7 @@
           <li>Trabalho, dinheiro e compras</li>
           <li>Roubo em casas, procurado e cadeia</li>
           <li>Delegacia visitável com recepção e celas</li>
+          <li>Katana para pescar na praia (sem ferir ninguém)</li>
         </ul>
       </div>
     </div>
@@ -83,7 +84,11 @@
 
     <div class="hud-clock" id="clock">07:30</div>
 
-    <div class="hud-money"><span>R$</span><b id="money">120</b></div>
+    <div class="hud-money">
+      <span>R$</span><b id="money">120</b>
+      <span class="hud-money-sep">·</span>
+      <span class="hud-fish">🐟 <b id="fish-count">0</b></span>
+    </div>
 
     <div class="hud-wanted hidden" id="wanted">
       <span>🚨 PROCURADO</span><b id="wanted-val">0%</b>
@@ -130,10 +135,10 @@
     </div>
 
     <div class="hud-prompt hidden" id="prompt">
-      <kbd>E</kbd><span id="prompt-text">Interagir</span>
+      <kbd id="prompt-key">E</kbd><span id="prompt-text">Interagir</span>
     </div>
 
-    <div class="hud-hint">WASD mover · Arraste o mouse p/ olhar · E interagir · Esc menu</div>
+    <div class="hud-hint">WASD mover · Arraste o mouse p/ olhar · E interagir · F katana · Esc menu</div>
 
     <div class="notifications" id="notifications"></div>
 
@@ -194,6 +199,7 @@
             <li><kbd>Shift</kbd><span>correr</span></li>
             <li><kbd>Espaço</kbd><span>pular</span></li>
             <li><kbd>E</kbd><span>interagir / conversar</span></li>
+            <li><kbd>F</kbd><span>golpe de katana (só peixes)</span></li>
             <li><kbd>Esc</kbd><span>pausar</span></li>
           </ul>
         </div>
@@ -209,6 +215,7 @@
             <li>Roubar bens nas casas aumenta o nível de procurado.</li>
             <li>Ao chegar a 100% de procurado, a polícia te leva para a cadeia.</li>
             <li>Entre na delegacia e converse com o policial no balcão.</li>
+            <li>Na Praia do Sol, use F com a katana para pegar peixes.</li>
           </ul>
         </div>
       </div>

@@ -3,6 +3,8 @@ import { CONFIG } from '../config.js';
 import { moveWithCollision, clamp, angleLerp } from '../utils.js';
 import { createHuman } from './human.js';
 
+const SWING_TIME = 0.42;
+
 export class Player {
   constructor(scene, spawn) {
     this.human = createHuman({
@@ -27,6 +29,95 @@ export class Player {
     this.speedFactor = 1;
     this.facing = 0;
     this.idleTime = 0;
+
+    // katana: fica na mão direita e só é usada para pescar (nunca em pessoas)
+    this.swordSwing = 0;
+    this.swordCooldown = 0;
+    this.swordWasSwinging = false;
+    this.katana = this.buildKatana();
+    this.human.arms[1].add(this.katana);
+  }
+
+  buildKatana() {
+    const katana = new THREE.Group();
+
+    const bladeMat = new THREE.MeshStandardMaterial({
+      color: 0xdfe9f0, metalness: 0.92, roughness: 0.14, envMapIntensity: 1.7,
+    });
+    const edgeMat = new THREE.MeshStandardMaterial({
+      color: 0xf7fbff, metalness: 0.7, roughness: 0.08,
+    });
+    const handleMat = new THREE.MeshStandardMaterial({ color: 0x1d2430, roughness: 0.75 });
+    const wrapMat = new THREE.MeshStandardMaterial({ color: 0x8d2f2f, roughness: 0.8 });
+    const guardMat = new THREE.MeshStandardMaterial({ color: 0x2f3540, metalness: 0.85, roughness: 0.3 });
+
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.024, 0.22, 8), handleMat);
+    handle.position.y = 0.02;
+    katana.add(handle);
+
+    for (let i = 0; i < 3; i++) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.006, 5, 8), wrapMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = -0.05 + i * 0.05;
+      katana.add(ring);
+    }
+
+    const guard = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.018, 12), guardMat);
+    guard.position.y = -0.1;
+    katana.add(guard);
+
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.9, 0.014), bladeMat);
+    blade.position.y = -0.57;
+    katana.add(blade);
+
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.86, 0.017), edgeMat);
+    edge.position.set(-0.026, -0.57, 0);
+    katana.add(edge);
+
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.034, 0.12, 4), bladeMat);
+    tip.position.y = -1.07;
+    tip.rotation.x = Math.PI;
+    tip.scale.z = 0.3;
+    katana.add(tip);
+
+    katana.position.set(0, -0.56, 0.03);
+    katana.rotation.x = 0.12;
+    katana.rotation.z = 0.05;
+
+    katana.traverse((m) => {
+      if (m.isMesh) {
+        m.castShadow = true;
+        m.receiveShadow = true;
+      }
+    });
+
+    return katana;
+  }
+
+  swingKatana() {
+    if (this.riding || this.swordCooldown > 0) return false;
+    this.swordSwing = SWING_TIME;
+    this.swordCooldown = 0.55;
+    return true;
+  }
+
+  applySword(dt) {
+    const h = this.human;
+    const swinging = this.swordSwing > 0;
+
+    if (swinging) {
+      const t = 1 - this.swordSwing / SWING_TIME;
+      const arc = Math.sin(Math.min(1, t / 0.8) * Math.PI);
+      h.arms[1].rotation.x = -0.35 - arc * 2.15;
+      h.arms[1].rotation.z = -0.5 * arc;
+      h.torso.rotation.y = -0.32 * arc;
+    } else {
+      if (this.swordWasSwinging) h.arms[1].rotation.z = 0;
+      h.torso.rotation.y += (0 - h.torso.rotation.y) * Math.min(1, dt * 8);
+    }
+
+    this.swordWasSwinging = swinging;
+    if (this.katana) this.katana.visible = !this.riding;
   }
 
   jump() {
@@ -47,8 +138,12 @@ export class Player {
   }
 
   update(dt, controls, cameraYaw, colliders) {
+    this.swordCooldown = Math.max(0, this.swordCooldown - dt);
+    this.swordSwing = Math.max(0, this.swordSwing - dt);
+
     if (this.riding) {
       this.animate(dt, 0, true);
+      this.applySword(dt);
       return;
     }
 
@@ -92,6 +187,7 @@ export class Player {
     this.group.rotation.y = this.facing;
 
     this.animate(dt, speed, false);
+    this.applySword(dt);
     this.speed = speed;
   }
 

@@ -9,6 +9,7 @@ import { buildCity } from '../world/city.js';
 import { buildInterior } from '../world/interior.js';
 import { buildJail } from '../world/jail.js';
 import { buildPoliceInterior } from '../world/policeInterior.js';
+import { buildFish } from '../world/fish.js';
 import { Player } from '../entities/player.js';
 import { NPC } from '../entities/npc.js';
 import { Traffic } from '../entities/traffic.js';
@@ -60,6 +61,7 @@ export class Game {
     this.jailRemaining = 0;
     this.arrestTimer = null;
     this.policeT = 0;
+    this.katanaHitTimer = null;
   }
 
   async init() {
@@ -91,6 +93,7 @@ export class Game {
     this.interior = buildInterior(this.scene);
     this.jail = buildJail(this.scene);
     this.policeInterior = buildPoliceInterior(this.scene);
+    this.fish = buildFish(this.scene, this.city);
 
     this.player = new Player(this.scene, this.city.spawn);
     this.player.facing = 0;
@@ -165,6 +168,7 @@ export class Game {
       talks: {},
       loot: {},
       wanted: 0,
+      fishCaught: 0,
     };
   }
 
@@ -192,6 +196,7 @@ export class Game {
       this.keys.add(e.code);
 
       if (e.code === 'KeyE' && !e.repeat) this.onInteract();
+      if (e.code === 'KeyF' && !e.repeat) this.swingKatana();
       if (e.code === 'Escape' && !e.repeat) this.onEscape();
       if (e.code === 'Space' && !e.repeat) {
         if (this.canPlay() && !this.riding) this.player.jump();
@@ -340,6 +345,8 @@ export class Game {
     this.exitHouse(true);
     this.exitPolice(true);
     this.resetJail();
+    this.katanaHitTimer = null;
+    if (this.fish) this.fish.reset();
     this.player.floorY = 0.07;
     this.player.teleport(this.city.spawn.x, this.city.spawn.y, this.city.spawn.z);
     this.player.facing = 0;
@@ -436,6 +443,7 @@ export class Game {
     if (s.talks) this.state.talks = s.talks;
     if (s.loot && typeof s.loot === 'object') this.state.loot = s.loot;
     if (Number.isFinite(s.wanted)) this.state.wanted = clamp(s.wanted, 0, 100);
+    if (Number.isFinite(s.fishCaught)) this.state.fishCaught = Math.max(0, Math.floor(s.fishCaught));
     if (s.shirt) {
       this.state.shirt = s.shirt;
       this.player.setShirt(s.shirt);
@@ -485,6 +493,7 @@ export class Game {
     this.ui.setMoney(this.state.money);
     this.ui.setNeeds(this.state.needs);
     this.ui.setWanted(this.state.wanted || 0);
+    if (this.ui.setFish) this.ui.setFish(this.state.fishCaught || 0);
   }
 
   openShop() {
@@ -725,6 +734,30 @@ export class Game {
       case 'policeBoard': this.policeBoard(); break;
       default: break;
     }
+  }
+
+  swingKatana() {
+    if (!this.canPlay() || this.riding || this.inside || this.inPolice || this.jailed) return;
+    if (!this.player.swingKatana()) return;
+    this.katanaHitTimer = 0.16;
+  }
+
+  resolveKatanaHit() {
+    if (!this.fish) return;
+    const caught = this.fish.catchNear(
+      this.player.position.x,
+      this.player.position.z,
+      this.player.facing,
+      4.2
+    );
+    if (caught <= 0) return;
+
+    this.state.fishCaught = (this.state.fishCaught || 0) + caught;
+    const gain = caught * 8;
+    this.state.needs.hunger = clamp(this.state.needs.hunger + gain, 0, 100);
+    const label = caught === 1 ? '1 peixe' : `${caught} peixes`;
+    this.ui.notify(`Katana: você pegou ${label}! Fome +${gain}%.`, 'good');
+    this.syncHud(true);
   }
 
   mountBike() {
@@ -1141,6 +1174,14 @@ export class Game {
 
     for (const npc of this.npcs) npc.update(dt);
     this.traffic.update(dt);
+    if (this.fish) this.fish.update(dt);
+    if (this.katanaHitTimer !== null) {
+      this.katanaHitTimer -= dt;
+      if (this.katanaHitTimer <= 0) {
+        this.katanaHitTimer = null;
+        this.resolveKatanaHit();
+      }
+    }
     this.updateFocus();
     this.checkNeeds();
 
@@ -1246,9 +1287,20 @@ export class Game {
     }
 
     this.focus = best;
-    const label = best ? best.label : null;
+    let label = best ? best.label : null;
+    let promptKey = 'E';
+
+    // perto da praia, avisa que a katana pode golpear os peixes
+    if (!best && this.fish && this.player.position.x > 194) {
+      const nearFish = this.fish.nearby(this.player.position.x, this.player.position.z, 11);
+      if (nearFish > 0) {
+        label = 'Golpear os peixes';
+        promptKey = 'F';
+      }
+    }
+
     if (label !== this.lastPrompt) {
-      this.ui.setPrompt(label);
+      this.ui.setPrompt(label, promptKey);
       this.lastPrompt = label;
     }
 

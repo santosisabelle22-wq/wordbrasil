@@ -1,6 +1,6 @@
 # WORDBRASIL
 
-Simulador de vida em mundo aberto inspirado no Brasil. Este repositório contém a **demo jogável (v0.5)**, feita para rodar direto no navegador com WebGL, com **gráficos realistas**, **casas visitáveis com bens para pegar**, **consequências para quem rouba** e uma **delegacia visitável**.
+Simulador de vida em mundo aberto inspirado no Brasil. Este repositório contém a **demo jogável (v0.6)**, feita para rodar direto no navegador com WebGL, com **gráficos realistas**, **casas visitáveis com bens para pegar**, **consequências para quem rouba**, uma **delegacia visitável** e uma **katana que só pesca peixes**.
 
 > **Jogue agora:** https://santosisabelle22-wq.github.io/wordbrasil/
 
@@ -31,6 +31,15 @@ Para entregar algo **funcional e jogável de verdade**, sem depender de instala�
 - **Consequência:** ao sair da cadeia você paga uma multa de até R$ 30, o procurado volta a 0% e o relógio avança 5 horas.
 - **Delegacia:** fica na quadra central da cidade, com viatura, giroflex e uma conversa com o policial para consultar seu nível de procurado.
 - **Sem violência:** a cadeia é uma consequência pacífica do roubo; não há armas nem combate.
+
+## Katana e peixes (v0.6)
+
+- **Katana equipada:** o personagem já começa com uma katana na mão direita, visível durante o jogo.
+- **Só peixes:** o golpe de katana (`F`) atinge apenas os peixes da Praia do Sol. NPCs, moradores e o próprio jogador não sofrem nenhum efeito — não existe combate no jogo.
+- **Como pescar:** vá até a beira do mar, na Praia do Sol (lado leste da cidade), e aperte `F` perto de um cardume. Um golpe pode pegar até 3 peixes.
+- **Recompensa:** cada peixe pego recupera 8% de fome e entra na contagem do HUD (🐟).
+- **Peixes voltam:** depois de alguns segundos, novos peixes reaparecem na beira da praia.
+- **Salvamento:** a quantidade de peixes pescados fica salva junto com o progresso.
 
 ## Delegacia visitável (v0.5)
 
@@ -127,6 +136,7 @@ src/
     interior.js            interiores mobiliados das casas, porta de saída e bens
     jail.js                cela da delegacia para quem é preso por roubo
     policeInterior.js      recepção visitável da delegacia, policial e celas
+    fish.js                cardumes da praia e detecção do golpe de katana
     sky.js                 ciclo de dia/noite, sol, lua, estrelas e nuvens
     weather.js             chuva e ciclo de clima
     environment.js         mapa de ambiente/reflexos (IBL) gerado em tempo real

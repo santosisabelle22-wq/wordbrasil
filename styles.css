@@ -365,6 +365,24 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 
+.hud-money-sep { color: rgba(255, 255, 255, 0.35); font-size: 12px; }
+
+.hud-fish {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  color: #bfe9ff;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.hud-fish b {
+  color: #fff;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
 .hud-wanted {
   position: absolute;
   top: 78px;
