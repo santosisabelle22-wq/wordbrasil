@@ -6,6 +6,9 @@ const SKINS = ['#c48b60', '#a86c45', '#8a5233', '#d9a87a', '#6c4326', '#c99a74']
 const SHIRTS = ['#2f7a55', '#c0392b', '#2c5f91', '#d8b25c', '#8e5aa8', '#3b8c88', '#e07a3f', '#4a4a63', '#b0426f'];
 const PANTS = ['#33415c', '#2b2b30', '#4f5a3f', '#5c4636', '#3d4a63'];
 const HAIRS = ['#241812', '#3a2418', '#151312', '#5a3b22', '#7a5a3a', '#2a1d17'];
+const HAIR_STYLES = ['curto', 'curto', 'longo', 'coque', 'crespo', 'raspado'];
+const ACCESSORIES = ['none', 'none', 'none', 'glasses', 'cap', 'earrings', 'necklace'];
+const EYES = ['#2a1a12', '#5a3b22', '#2f6a4a', '#2e5a8a', '#3b3b44'];
 
 const DIALOGUES = [
   ['Bom dia! Tá passeando pela cidade?', 'Essa rua é tranquila, mas o mercado fica cheio de manhã.', 'Se precisar de comida, o Bom Preço é logo ali.'],
@@ -33,8 +36,10 @@ export class NPC {
       pants: pick(PANTS),
       skin: pick(SKINS),
       hair: pick(HAIRS),
-      longHair: rand() < 0.42,
-      hat: rand() < 0.18,
+      hairStyle: pick(HAIR_STYLES),
+      eyeColor: pick(EYES),
+      accessory: pick(ACCESSORIES),
+      shoe: pick(['#f0ede4', '#24211f', '#6b4a32']),
       scale: rand(0.94, 1.06),
     });
     this.human = human;

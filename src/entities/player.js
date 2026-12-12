@@ -6,12 +6,16 @@ import { createHuman } from './human.js';
 const SWING_TIME = 0.42;
 
 export class Player {
-  constructor(scene, spawn) {
+  constructor(scene, spawn, appearance = {}) {
     this.human = createHuman({
-      shirt: '#2f7a55',
-      pants: '#33415c',
-      skin: '#c48b60',
-      hair: '#241812',
+      shirt: appearance.shirt || '#2f7a55',
+      pants: appearance.pants || '#33415c',
+      skin: appearance.skin || '#c48b60',
+      hair: appearance.hair || '#241812',
+      eyeColor: appearance.eyeColor || '#2a1a12',
+      shoes: appearance.shoes || '#24211f',
+      hairStyle: appearance.hairStyle || 'curto',
+      accessory: appearance.accessory || 'none',
     });
     this.group = this.human.group;
     this.group.position.copy(spawn);
@@ -129,6 +133,20 @@ export class Player {
 
   setShirt(color) {
     this.human.setShirt(color);
+  }
+
+  applyAppearance(character = {}) {
+    if (!character) return;
+    this.human.applyAppearance({
+      shirt: character.shirt,
+      pants: character.pants,
+      skin: character.skin,
+      hair: character.hair,
+      eyeColor: character.eyeColor,
+      shoes: character.shoes,
+      hairStyle: character.hairStyle,
+      accessory: character.accessory,
+    });
   }
 
   teleport(x, y, z) {

@@ -1,10 +1,23 @@
 # WORDBRASIL
 
-Simulador de vida em mundo aberto inspirado no Brasil. Este repositório contém a **demo jogável (v0.10)**, feita para rodar direto no navegador com WebGL, com **gráficos realistas**, **apartamento mobiliado**, uma **delegacia visitável**, **katana que só pesca peixes**, **ônibus da cidade** e um **carro pessoal dirigível**. As casas dos moradores ficam fechadas: **só o seu apartamento e a Mansão Aurora (depois de comprada) são acessíveis**.
+Simulador de vida em mundo aberto inspirado no Brasil. Este repositório contém a **demo jogável (v0.11 · Fundamentos)**, feita para rodar direto no navegador com WebGL, com **gráficos realistas**, **criador de personagem**, **necessidades completas**, **economia com banco e contas**, **inventário**, **apartamento mobiliado**, uma **delegacia visitável**, **katana que só pesca peixes**, **ônibus da cidade** e um **carro pessoal dirigível**. As casas dos moradores ficam fechadas: **só o seu apartamento e a Mansão Aurora (depois de comprada) são acessíveis**.
 
 > **Jogue agora:** https://santosisabelle22-wq.github.io/wordbrasil/
 
 ---
+
+## Fundamentos: personagem, necessidades, banco e inventário (v0.11)
+
+- **Criador de personagem:** ao apertar **JOGAR**, monte seu visual com preview 3D ao vivo — nome, tom de pele, cor e estilo de cabelo, olhos, camisa, calça, sapatos e acessório (óculos, boné, brinco, colar).
+- **Personalidade:** escolha até **2 características** entre 6 (Extrovertido, Tímido, Organizado, Criativo, Atlético e Caseiro). Elas mudam conversas, salário, energia, velocidade, aluguel e contas de verdade.
+- **7 necessidades:** fome, sede, sono, higiene, **diversão**, **socialização** e **energia**, com barras, avisos e consequências reais (fome/sede/sono zerados drenam energia; energia baixa reduz velocidade).
+- **Economia integrada:** carteira, **conta bancária** e **dívida**. Use o celular (`Tab`) para depositar, sacar, ver o extrato e pagar contas.
+- **Aluguel e contas:** o apartamento tem aluguel semanal e contas da casa; a cobrança automática usa banco → carteira → dívida. Dá para pagar adiantado no celular.
+- **Inventário:** compras do mercado, da loja e itens achados vão para a mochila. **Use** comida/bebida, **equipe** roupas e acessórios e **coloque** decoração em casa.
+- **Carreira:** turnos de trabalho dão salário, XP e níveis; o perfil no celular mostra carreira, nível e próximo nível.
+- **Save v2:** personagem, banco, inventário, necessidades, finanças, profissão, relações, decoração, mansão, posição e NPCs. Saves antigos (v1) são **migrados automaticamente**.
+
+Veja o diagnóstico completo e o plano em [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Mansão Aurora (v0.10)
 
@@ -98,9 +111,11 @@ A parte visual foi refeita para ficar o mais próximo possível de "vida real" d
 - 23 NPCs (moradores com rotas e personagens fixos com diálogos) e trânsito com 10 carros.
 - Ciclo de dia e noite com janelas acesas, postes, sol, lua e estrelas.
 - Clima dinâmico com chuva.
-- Necessidades: **fome, sede, sono e higiene** (somente essas).
+- Necessidades: **fome, sede, sono, higiene, diversão, socialização e energia**.
 - Dinheiro, compras no mercado, refeição no restaurante, cinema, roupas, treino, futebol e descanso.
-- Trabalho no mercado com salário, duração e intervalo entre turnos.
+- Trabalho no mercado com salário, XP, nível, duração e intervalo entre turnos.
+- Banco, extrato, aluguel, contas da casa e dívida no celular.
+- Inventário com usar, equipar e colocar decoração.
 - Bicicleta: montar, pedalar, frear, curvar e descer.
 - Carro pessoal: entrar, acelerar, frear, ré, curvar, faróis noturnos e descer.
 - HUD com relógio, dia, dinheiro, necessidades e minimapa.
@@ -114,10 +129,11 @@ A parte visual foi refeita para ficar o mais próximo possível de "vida real" d
 | `Shift` | correr |
 | `Espaço` | pular |
 | `E` | interagir / conversar / entrar e sair do carro / descer da bicicleta |
+| `Tab` | abrir o celular: banco, inventário, perfil e contas |
 | `W` `A` `S` `D` (no carro) | acelerar, curvar, frear e engatar a ré |
 | Mouse | girar a câmera |
 | Roda do mouse | aproximar/afastar a câmera |
-| `1`–`4` | comprar item no mercado |
+| `1`–`9` | comprar item no mercado e na loja |
 | `Esc` | pausar / fechar menus |
 
 ## Como rodar localmente
@@ -147,8 +163,8 @@ src/
   config.js                constantes de cidade, tempo, necessidades, jogador e bike
   utils.js                 matemática, colisão AABB, dinheiro e utilitários
   core/
-    game.js                orquestrador: loop, câmera, interações, save/load
-    ui.js                  HUD, diálogos, mercado, pausa, ajuda e minimapa
+    game.js                orquestrador: loop, câmera, interações, economia, save/load
+    ui.js                  HUD, diálogos, mercado, celular, criador, pausa e minimapa
   entities/
     human.js               construtor do personagem humanoide
     player.js              movimentação, pulo, colisão e animação do jogador
@@ -156,7 +172,8 @@ src/
     traffic.js             carros e rotas de trânsito
     bike.js                modelo e física da bicicleta
   systems/
-    economy.js             itens, preços, empregos e efeitos
+    economy.js             itens, roupas, traits, empregos, efeitos e aparência
+    inventory.js           pilhas de itens: adicionar, remover, contar e listar
   world/
     city.js                cidade, apartamento, lojas, praia e mobiliário urbano
     interior.js            interiores mobiliados das casas, porta de saída e bens
@@ -174,7 +191,7 @@ docs/
 
 ## Save
 
-O progresso fica em `localStorage` na chave `wordbrasil.save.v1` e é salvo automaticamente a cada 20 segundos, ao pausar e ao fechar a aba. Para começar de novo, use **Novo jogo** no menu de pausa.
+O progresso fica em `localStorage` na chave `wordbrasil.save.v1` (formato **v2**) e é salvo automaticamente a cada 20 segundos, ao pausar, ao fechar a aba e no botão 💾 do celular. Saves antigos do formato v1 são migrados ao carregar. Para começar de novo, use **Novo jogo** no menu de pausa (pede confirmação).
 
 ## O que este jogo não terá
 

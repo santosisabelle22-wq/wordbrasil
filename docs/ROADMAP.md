@@ -1,72 +1,142 @@
 # WORDBRASIL — Roadmap
 
-Plano de evolução em etapas pequenas e testáveis. Cada versão deve continuar jogável.
+Plano de evolução em etapas pequenas e testáveis. Cada versão deve continuar jogável e sem quebrar o que já funciona.
 
-## v0.1 — Primeira versão jogável (concluída)
+---
 
-- Personagem em terceira pessoa com andar, correr, pular e câmera com colisão.
-- Apartamento inicial mobiliado e de propriedade do jogador (sem aluguel).
-- Quarteirão brasileiro com mercado, restaurante, praça, parque, academia, loja e cinema.
-- Praia, mar, morros e silhueta do Cristo.
-- NPCs com rotas e diálogos, trânsito, bicicleta.
-- Ciclo de dia/noite, chuva, fome, sede, sono, higiene.
-- Dinheiro, compras, refeições, empregos e salários.
-- HUD, minimapa, diálogos, pausa, ajuda, save automático.
+## Diagnóstico do projeto (antes da Etapa 1)
 
-## v0.2 — Veículos e ruas vivas
+A base já era um simulador 3D funcional em Three.js, mas os sistemas de "vida" estavam rasos e desconectados. Principais achados:
 
-- Motos e carros populares com entrar/sair e física simples (aceleração, freio, ré, curva).
-- Estacionamentos e pontos de aluguel/compra de veículos.
-- Semáforos e carros que param no sinal.
-- Faixas de pedestre funcionais e travessia de NPCs.
-- Buzina e som de motor (áudio leve).
+- **Economia só de carteira:** `state.money` era usado em todo lugar (loja, ônibus, restaurante, trabalho), sem banco, extrato, dívida ou cobranças recorrentes.
+- **Necessidades limitadas:** apenas fome, sede, sono e higiene. Sem diversão, socialização ou energia, e sem consequência real ao negligenciar.
+- **Sem inventário:** comprar no mercado aplicava o efeito na hora; roupas trocavam a camisa direto; não havia itens guardados, equipar ou decorar.
+- **Criação de personagem inexistente:** o jogador começava com um visual fixo e sem personalidade.
+- **Save frágil:** um único formato (v1) sem inventário, banco, finanças, personagem, profissão, relações ou estado dos NPCs.
+- **Interface x dados desalinhados:** HUD, loja e ônibus mostravam apenas a carteira; não havia celular nem histórico.
+- **Sem consequência financeira:** o apartamento era gratuito, não havia aluguel, contas nem dívida.
+- **Documentação contraditória:** o roadmap listava aluguel, contas de água/luz e felicidade como "fora de escopo", conflitando com o pedido de aprofundar a simulação de vida.
 
-## v0.3 — Imóveis e decoração
+A Etapa 1 corrige esses pontos **sem recriar o jogo**: preserva cidade, controles, visual e todos os sistemas que já funcionavam (carro, ônibus, bike, pesca, delegacia, mansão).
 
-- Sistema de imóveis: apartamento simples (inicial), moderno, grande, luxo, cobertura e mansão.
-- Visitar imóvel à venda, comprar com dinheiro e mudar a residência.
-- Modo de decoração: mover, girar e trocar móveis; catálogo com preços.
+---
+
+## Entregue até a v0.10
+
+- **v0.1** — Personagem em terceira pessoa, apartamento, quarteirão com mercado/restaurante/praça/parque/academia/loja/cinema, praia, NPCs, trânsito, ciclo dia/noite, clima, necessidades básicas, dinheiro, empregos, HUD, save.
+- **v0.2** — Gráficos realistas: IBL, pós-processamento (GTAO, bloom, ACES, SMAA, grading), chuva com poças, texturas procedurais, qualidade adaptativa.
+- **v0.3** — Casas visitáveis e bens (posteriormente fechadas).
+- **v0.4** — Roubo, procurado e cadeia (posteriormente desativado).
+- **v0.5** — Delegacia visitável.
+- **v0.6** — Katana que só pesca peixes.
+- **v0.7** — Ônibus da cidade com 9 pontos e tarifa.
+- **v0.8** — Carro pessoal dirigível com faróis noturnos.
+- **v0.9** — Casas dos moradores fechadas; só o apartamento é acessível.
+- **v0.10** — Mansão Aurora comprável por R$ 500, com interior e área externa completos.
+
+---
+
+## ETAPA 1 — FUNDAMENTOS (v0.11) ✅ concluída
+
+Objetivo: consolidar os sistemas de vida em uma base integrada, sem dados falsos e sem quebrar o que existia.
+
+### Personagem e personalidade
+
+- [x] Criador de personagem em tela cheia após **JOGAR**, com preview 3D ao vivo.
+- [x] Nome, tom de pele, cor do cabelo, estilo de cabelo, cor dos olhos, camisa, calça, sapatos e acessório (óculos, boné, brinco, colar).
+- [x] Até **2 características de personalidade** (6 disponíveis) que alteram o jogo de verdade.
+- [x] Aparência e personalidade salvas e reaplicadas ao carregar.
+
+### Necessidades
+
+- [x] **7 necessidades:** fome, sede, sono, higiene, **diversão**, **socialização** e **energia**.
+- [x] Todas avançam com o tempo de jogo e têm barras e avisos no HUD.
+- [x] Consequências reais: fome/sede/sono zerados drenam energia, e energia baixa reduz velocidade.
+- [x] Fontes de recuperação conectadas: geladeira, pia, chuveiro, cama, TV, academia, futebol, fonte, restaurante, cinema, itens do inventário e conversas.
+
+### Economia integrada
+
+- [x] Carteira (`money`) + conta bancária (`state.bank`) + dívida (`state.debt`).
+- [x] Celular (`Tab`) com **Banco**: depósito, saque, valores rápidos e extrato de transações.
+- [x] Extrato unificado registrando carteira, banco e dívida (com dia e hora).
+- [x] Aluguel do apartamento e contas da casa com vencimento semanal, cobrança automática (banco → carteira → dívida) e pagamento manual adiantado.
+- [x] Trait **Organizado** reduz aluguel/contas em 15%; **Criativo** dá +10% de salário.
+- [x] HUD, loja, ônibus e celular mostram sempre carteira e banco coerentes.
+
+### Inventário
+
+- [x] Categorias: comida, bebida, roupa, acessório, decoração e outros.
+- [x] Cada item tem nome, ícone, descrição, quantidade e categoria.
+- [x] Ações reais: **usar** (comida/bebida), **equipar** (roupa/acessório) e **colocar** (decoração em casa).
+- [x] Compras no mercado e na loja vão para o inventário em vez de aplicar efeito na hora.
+- [x] Itens achados em casas roubadas entram no inventário.
+
+### Profissão e progressão
+
+- [x] Trabalho com salário, XP, nível, número de turnos e intervalo entre turnos.
+- [x] Perfil no celular mostra carreira, nível, barra de XP e próximo nível.
+- [x] Personalidade influencia salário (Criativo) e conversas (Extrovertido/Tímido).
+
+### Save/load robusto
+
+- [x] Formato **v2** salvando personagem, traits, carteira, banco, dívida, inventário, equipados, transações, necessidades, profissão, relações, residência, decoração, finanças, posição no mundo, dia/hora e estado dos NPCs.
+- [x] **Migração automática** de saves v1 antigos (carteira, 4 necessidades, camisa etc.) para v2 sem perder progresso.
+- [x] Autosave, salvamento manual (botão no celular), continuar, novo jogo e compatibilidade com saves antigos.
+- [x] Decoração colocada e mansão comprada persistem entre sessões.
+
+### Testado em jogo (sem erros de console)
+
+- Criador com preview e traits; banco (depósito/saque/extrato); inventário (usar/equipar/colocar); loja de roupas; mercado; decoração no apartamento; aluguel/contas/dívida; trabalho com XP e level up; restaurante/cinema; conversa com NPC (social/relação); decaimento e consequências das 7 necessidades; save/load; migração v1→v2; novo jogo a partir da pausa; layout responsivo em 390px (sem overflow horizontal).
+
+### Ainda para as próximas etapas
+
+- Mais itens, receitas e lojas; catálogo de móveis maior.
+- Áudio e opções gráficas.
+- Testes automatizados formais.
+
+---
+
+## ETAPA 2 — Cidade, estabelecimentos e moradia
+
+- Mais lojas e serviços (padaria, farmácia, lanchonete, posto, oficina).
+- Shopping com praça de alimentação.
+- Imóveis maiores: apartamentos melhores, cobertura e casas; mudança de residência.
+- Modo de decoração avançado: mover, girar, trocar e catálogo com preços.
 - Armazenamento de móveis e layout salvo por imóvel.
 
-## v0.4 — Cidade maior e mais serviços
+## ETAPA 3 — Social, NPCs e rotinas
 
-- Shopping com praça de alimentação e lojas.
-- Posto de gasolina e oficina (manutenção de veículos).
-- Feira livre, padaria, farmácia e lanchonetes.
-- Mais empregos com escalas: entregador, frentista, garçom, mecânico, loja.
-- Eventos de bairro: feira, show na praça, jogo no campo, festival na praia.
-
-## v0.5 — NPCs com rotinas e amizades
-
-- Horários de trabalho, casa e lazer para cada NPC.
+- Rotinas de trabalho, casa e lazer por horário.
 - Amizade por convivência e diálogos que evoluem (sem romance).
 - Pedidos simples: entregar encomenda, encontrar alguém, jogar bola junto.
 - Lojas abrem e fecham conforme a hora.
 
-## v0.6 — Mundo mais vivo
+## ETAPA 4 — Carreiras, estudos, bens e bichos
 
-- Clima com transições suaves, poças e efeitos de chuva no chão.
-- Vento em árvores, bandeiras e roupas.
-- Mais variedade de pedestres, cores, roupas e acessórios.
-- Ciclo de trânsito com horário de pico.
+- Mais empregos com escalas e requisitos de nível.
+- Cursos e estudos que destravam carreiras melhores.
+- Propriedades, veículos e coleções.
+- Bichos de estimação com necessidades próprias.
 
-## v0.7 — Polimento e desempenho
+## ETAPA 5 — Calendário, eventos e desempenho
 
-- LOD e culling para prédios e NPCs distantes.
-- Sombras ajustáveis e opções gráficas.
-- Áudio ambiente (ruas, praia, chuva, mercado).
-- Acessibilidade: remapeamento de teclas, sensibilidade e legendas.
-- Testes automatizados de economia, necessidades e save/load.
+- Calendário com datas e eventos de bairro (feira, show, jogo, festival).
+- Clima com transições suaves e efeitos no chão.
+- LOD e culling, sombras ajustáveis e opções gráficas.
+- Áudio ambiente e acessibilidade (remapeamento, sensibilidade, legendas).
+- Otimização para PCs modestos e controles de toque para tablets/celulares.
 
-## v1.0 — Simulador completo
+---
 
-- Cidade expandida com bairros e identidade visual por região.
-- Progressão de vida: trabalho, estudo, imóveis, veículos e coleções.
-- Metas de longo prazo e conquistas.
-- Otimização para PCs modestos.
+## Escopo permanente (atualizado)
 
-## Fora de escopo (permanente)
+Continua **fora de escopo**:
 
-- Armas, tiros, violência armada e combate com armas.
+- Armas de fogo, tiros, violência armada e combate com armas contra pessoas.
 - Namoro e relacionamentos amorosos.
-- Aluguel, contas de água/luz, barra de felicidade e barra de saúde.
+
+Passa a **fazer parte do jogo** (correção do roadmap antigo):
+
+- Aluguel e contas da casa (água/luz) como parte da economia.
+- Necessidades de diversão, socialização e energia.
+- Personalidade afetando comportamento, conversas, trabalho e finanças.

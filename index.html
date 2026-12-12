@@ -31,13 +31,13 @@
   <div id="start" class="screen start hidden">
     <div class="start-glow"></div>
     <header class="start-head">
-      <span class="chip">DEMO JOGÁVEL · v0.10 · MANSÃO AURORA</span>
+      <span class="chip">DEMO JOGÁVEL · v0.11 · FUNDAMENTOS</span>
       <h1>WORD<span>BRASIL</span></h1>
       <p class="tagline">Viva sua própria história numa cidade brasileira.</p>
       <p class="start-copy">
-        Você acorda num apartamento pequeno, com pouco dinheiro e sem emprego.
-        Saia, explore o bairro, converse com o povo, trabalhe e conquiste uma vida melhor —
-        e junte R$ 500 para comprar a Mansão Aurora, no meio da cidade.
+        Crie seu personagem, escolha sua personalidade e comece com pouco dinheiro.
+        Saia, explore o bairro, converse com o povo, trabalhe, cozinhe, cuide das necessidades,
+        use o celular para administrar a carteira e o banco — e junte R$ 500 pela Mansão Aurora.
       </p>
     </header>
 
@@ -55,27 +55,57 @@
           <li><kbd>Shift</kbd><span>correr</span></li>
           <li><kbd>Espaço</kbd><span>pular</span></li>
           <li><kbd>E</kbd><span>interagir</span></li>
+          <li><kbd>Tab</kbd><span>celular</span></li>
           <li><kbd>Esc</kbd><span>pausar</span></li>
         </ul>
       </div>
       <div class="card">
         <h3>Nesta versão</h3>
         <ul class="feat">
+          <li>Criação de personagem com aparência e personalidade</li>
           <li>Apartamento mobiliado para começar</li>
           <li>Rua brasileira com mercado, praça e restaurante</li>
           <li>NPCs, trânsito, bicicleta, carro, dia e noite</li>
-          <li>Fome, sede, sono e higiene</li>
-          <li>Trabalho, dinheiro e compras</li>
+          <li>Sete necessidades: fome, sede, sono, higiene, diversão, socialização e energia</li>
+          <li>Carteira, banco, histórico de transações, aluguel e contas da casa</li>
+          <li>Inventário com comida, bebida, roupas, acessórios e decoração</li>
+          <li>Trabalho, dinheiro, compras e experiência profissional</li>
           <li>Mansão Aurora à venda por R$ 500, no quarteirão ao lado</li>
-          <li>Casas dos moradores fechadas: só o seu apartamento e a mansão comprada são acessíveis</li>
-          <li>Delegacia visitável com recepção e celas</li>
-          <li>Katana para pescar na praia (sem ferir ninguém)</li>
-          <li>Ônibus circular com 9 paradas pela cidade</li>
+          <li>Delegacia visitável, ônibus circular e katana de pesca</li>
         </ul>
       </div>
     </div>
 
     <p class="start-foot">Protótipo WebGL (Three.js) · feito para evoluir até o simulador completo</p>
+  </div>
+
+  <!-- Criação de personagem -->
+  <div id="creator" class="screen creator hidden">
+    <div class="creator-card">
+      <header class="creator-head">
+        <div>
+          <span class="chip chip-yellow">NOVA VIDA</span>
+          <h2>Quem é você no Brasil?</h2>
+          <p>Monte seu visual e escolha até duas características de personalidade. Elas mudam conversas, contas e trabalho.</p>
+        </div>
+        <button id="btn-creator-back" class="icon-btn" type="button" aria-label="Voltar">✕</button>
+      </header>
+      <div class="creator-body">
+        <aside class="creator-preview">
+          <div class="creator-stage"><canvas id="creator-canvas" width="320" height="400"></canvas></div>
+          <label class="creator-name-label">Nome
+            <input id="creator-name" maxlength="24" autocomplete="off" placeholder="Como quer ser chamado?" />
+          </label>
+          <p class="creator-name-preview" id="creator-name-preview">Novo Morador</p>
+          <div class="creator-trait-preview" id="creator-trait-preview"></div>
+        </aside>
+        <div class="creator-options" id="creator-options"></div>
+      </div>
+      <footer class="creator-foot">
+        <span>Seu personagem, seu ritmo. Você pode mudar de roupa pelo inventário.</span>
+        <button id="btn-creator-start" class="btn btn-primary" type="button">Começar a vida</button>
+      </footer>
+    </div>
   </div>
 
   <!-- HUD -->
@@ -89,6 +119,8 @@
 
     <div class="hud-money">
       <span>R$</span><b id="money">120</b>
+      <span class="hud-money-sep">·</span>
+      <span class="hud-bank">🏦 <b id="bank">0</b></span>
       <span class="hud-money-sep">·</span>
       <span class="hud-fish">🐟 <b id="fish-count">0</b></span>
     </div>
@@ -135,13 +167,38 @@
           <div class="need-track"><i></i></div>
         </div>
       </div>
+      <div class="need" data-need="fun">
+        <span class="need-ico">🎮</span>
+        <div class="need-body">
+          <div class="need-top"><span>Diversão</span><b>0%</b></div>
+          <div class="need-track"><i></i></div>
+        </div>
+      </div>
+      <div class="need" data-need="social">
+        <span class="need-ico">💬</span>
+        <div class="need-body">
+          <div class="need-top"><span>Social</span><b>0%</b></div>
+          <div class="need-track"><i></i></div>
+        </div>
+      </div>
+      <div class="need" data-need="energy">
+        <span class="need-ico">⚡</span>
+        <div class="need-body">
+          <div class="need-top"><span>Energia</span><b>0%</b></div>
+          <div class="need-track"><i></i></div>
+        </div>
+      </div>
     </div>
+
+    <button id="hud-phone" class="hud-phone" type="button" aria-label="Abrir celular">
+      <span>📱</span><b>Celular</b><small>Tab</small>
+    </button>
 
     <div class="hud-prompt hidden" id="prompt">
       <kbd id="prompt-key">E</kbd><span id="prompt-text">Interagir</span>
     </div>
 
-    <div class="hud-hint">WASD mover · Arraste o mouse p/ olhar · E interagir · F katana · Esc menu</div>
+    <div class="hud-hint">WASD mover · Arraste o mouse p/ olhar · E interagir · Tab celular · F katana · Esc menu</div>
 
     <div class="notifications" id="notifications"></div>
 
@@ -157,13 +214,13 @@
     <div class="modal-card shop-card">
       <header class="modal-head">
         <div>
-          <span class="chip chip-yellow">MERCADO</span>
-          <h2>Bom Preço</h2>
+          <span class="chip chip-yellow" id="shop-chip">MERCADO</span>
+          <h2 id="shop-title">Bom Preço</h2>
         </div>
-        <div class="shop-balance">Seu dinheiro <b id="shop-money">R$ 0</b></div>
+        <div class="shop-balance">Carteira <b id="shop-money">R$ 0</b><span id="shop-bank">Banco: R$ 0</span></div>
       </header>
       <div class="shop-items" id="shop-items"></div>
-      <footer class="modal-foot"><span><kbd>1</kbd>–<kbd>4</kbd> comprar</span><span><kbd>Esc</kbd> sair</span></footer>
+      <footer class="modal-foot"><span><kbd>1</kbd>–<kbd>9</kbd> comprar</span><span><kbd>Esc</kbd> sair</span></footer>
     </div>
   </div>
 
@@ -175,7 +232,7 @@
           <span class="chip chip-yellow">PONTO DE ÔNIBUS</span>
           <h2>Circular da Cidade</h2>
         </div>
-        <div class="shop-balance">Seu dinheiro <b id="bus-money">R$ 0</b></div>
+        <div class="shop-balance">Carteira <b id="bus-money">R$ 0</b><span id="bus-bank">Banco: R$ 0</span></div>
       </header>
       <p class="bus-sub" id="bus-sub"></p>
       <div class="shop-items" id="bus-stops"></div>
@@ -218,6 +275,7 @@
             <li><kbd>Shift</kbd><span>correr</span></li>
             <li><kbd>Espaço</kbd><span>pular</span></li>
             <li><kbd>E</kbd><span>interagir / conversar / entrar e sair do carro</span></li>
+            <li><kbd>Tab</kbd><span>abrir o celular: banco, inventário, perfil e contas</span></li>
             <li><kbd>F</kbd><span>golpe de katana (só peixes)</span></li>
             <li><kbd>Esc</kbd><span>pausar</span></li>
           </ul>
@@ -226,7 +284,10 @@
           <h3>Dicas de vida</h3>
           <ul class="feat">
             <li>Geladeira, pia e chuveiro ficam no apartamento e na mansão.</li>
-            <li>O mercado vende comida e água.</li>
+            <li>Pressione Tab para abrir o celular e cuidar da carteira, banco e contas.</li>
+            <li>Compras vão para o inventário: use comida, equipe roupas e coloque decoração em casa.</li>
+            <li>Sua personalidade muda conversas, salário, energia e o valor das contas.</li>
+            <li>O mercado vende comida, água e decoração; a loja de roupas fica ao lado.</li>
             <li>O quadro de vagas fica ao lado do mercado.</li>
             <li>Dormir na cama restaura o sono.</li>
             <li>A Mansão Aurora fica no quarteirão ao lado do apartamento: aperte E no portão para comprar por R$ 500.</li>
@@ -241,6 +302,30 @@
         </div>
       </div>
       <footer class="modal-foot"><span>Objetivo: viver bem, sem pressa.</span><span><kbd>Esc</kbd> fechar</span></footer>
+    </div>
+  </div>
+
+  <!-- Celular -->
+  <div id="phone" class="modal hidden">
+    <div class="modal-card phone-card">
+      <header class="modal-head">
+        <div>
+          <span class="chip chip-yellow">CELULAR</span>
+          <h2 id="phone-name">Morador · Edifício Aurora</h2>
+        </div>
+        <div class="phone-head-actions">
+          <button id="btn-phone-save" class="icon-btn" type="button" title="Salvar jogo" aria-label="Salvar jogo">💾</button>
+          <button id="btn-phone-close" class="icon-btn" type="button" aria-label="Fechar celular">✕</button>
+        </div>
+      </header>
+      <nav class="phone-tabs">
+        <button type="button" class="phone-tab on" data-phone-tab="bank">🏦 Banco</button>
+        <button type="button" class="phone-tab" data-phone-tab="inventory">🎒 Inventário</button>
+        <button type="button" class="phone-tab" data-phone-tab="profile">👤 Perfil</button>
+        <button type="button" class="phone-tab" data-phone-tab="bills">🏠 Contas</button>
+      </nav>
+      <div id="phone-body" class="phone-body"></div>
+      <footer class="modal-foot"><span><kbd>Tab</kbd> fechar o celular</span><span>Salvo automaticamente</span></footer>
     </div>
   </div>
 

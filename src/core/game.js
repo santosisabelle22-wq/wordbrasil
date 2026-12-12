@@ -18,10 +18,28 @@ import { Bike } from '../entities/bike.js';
 import { PlayerCar } from '../entities/car.js';
 import { UI } from './ui.js';
 import {
-  SHOP_ITEMS, RESTAURANT, CINEMA, CLOTHES, JOBS, MANSION_PRICE, applyEffect, canPay,
+  SHOP_ITEMS, CLOTHES_ITEMS, RESTAURANT, CINEMA, JOBS, MANSION_PRICE,
+  applyEffect, canPay, jobPay, itemDef, defaultCharacter, traitList, hasTrait,
+  starterInventory,
 } from '../systems/economy.js';
+import { sanitizeInventory, addItem, removeItem } from '../systems/inventory.js';
 
 const SAVE_KEY = 'wordbrasil.save.v1';
+const SAVE_VERSION = 2;
+const WEEK_HOURS = CONFIG.finance.weekHours;
+
+function apartmentContains(box, x, z) {
+  return !!box && x > box.minX && x < box.maxX && z > box.minZ && z < box.maxZ;
+}
+
+function boxContains(box, x, z) {
+  return !!box && x >= box.minX && x <= box.maxX && z >= box.minZ && z <= box.maxZ;
+}
+
+const NEED_SHORT = {
+  hunger: 'Fome', thirst: 'Sede', sleep: 'Sono', hygiene: 'Higiene',
+  fun: 'Diversão', social: 'Social', energy: 'Energia',
+};
 
 const NPC_NAMES = [
   'Ana', 'Bruno', 'Carla', 'Diego', 'Eduarda', 'Felipe', 'Gabriela', 'Hugo',
@@ -66,6 +84,10 @@ export class Game {
     this.policeT = 0;
     this.katanaHitTimer = null;
     this.busStopId = null;
+    this.creatorFromPause = false;
+    this.phoneTab = 'bank';
+    this.shopKind = 'market';
+    this.shopItems = SHOP_ITEMS;
   }
 
   async init() {
@@ -138,12 +160,18 @@ export class Game {
     this.traffic = new Traffic(this.scene, this.city.trafficRoutes);
 
     this.state = this.defaultState();
+    this.player.applyAppearance(this.state.character);
     this.ui = new UI({
-      onPlay: () => this.startNew(),
+      onPlay: () => this.openCreator(false),
       onContinue: () => this.loadAndStart(),
       onResume: () => this.resume(),
       onSave: () => { this.save(); this.ui.toast('Jogo salvo'); },
-      onNew: () => this.startNew(true),
+      onNew: () => this.openCreator(true),
+      onCreatorBack: () => this.cancelCreator(),
+      onCreatorStart: (data) => this.startNew(data, this.creatorFromPause),
+      onPhoneOpen: (tab) => this.openPhone(tab),
+      onPhoneClose: () => this.closePhone(),
+      onPhoneAction: (action) => this.handlePhoneAction(action),
     });
 
     this.raycaster = new THREE.Raycaster();
@@ -162,20 +190,109 @@ export class Game {
     this.loop();
   }
 
-  defaultState() {
+  defaultState(character = null, traits = []) {
+    const char = { ...defaultCharacter(), ...(character || {}) };
+    const start = CONFIG.time.start;
+    const day = CONFIG.time.startDay;
     return {
+      version: 2,
+      character: char,
+      traits: traitList(traits),
       money: CONFIG.start.money,
+      bank: 0,
+      debt: 0,
       needs: { ...CONFIG.start.needs },
-      time: CONFIG.time.start,
-      day: CONFIG.time.startDay,
+      time: start,
+      day,
       cooldowns: {},
-      shirt: '#2f7a55',
       talks: {},
       loot: {},
       wanted: 0,
       fishCaught: 0,
       mansion: false,
+      inventory: starterInventory(),
+      equipped: {},
+      transactions: [{
+        amount: CONFIG.start.money,
+        label: 'Dinheiro inicial',
+        account: 'wallet',
+        day,
+        time: start,
+      }],
+      profession: {
+        id: JOBS.market.id,
+        name: JOBS.market.name,
+        place: JOBS.market.place,
+        level: 1,
+        xp: 0,
+        shifts: 0,
+      },
+      relationships: {},
+      finances: {
+        rentDue: 72,
+        billsDue: 60,
+        lastRent: 0,
+        lastBills: 0,
+      },
+      homeDecor: [],
+      shirt: char.shirt,
     };
+  }
+
+  // ---------- criação / novo jogo ----------
+  openCreator(fromPause = false) {
+    this.creatorFromPause = !!fromPause && this.running;
+    this.paused = true;
+    this.dragging = false;
+    this.keys.clear();
+    document.exitPointerLock?.();
+    if (!this.running) this.ui.showStart(this.hasSave());
+    this.ui.hidePause();
+    this.ui.openCreator(defaultCharacter(), []);
+    this.ui.hideStart();
+  }
+
+  cancelCreator() {
+    this.ui.closeCreator();
+    if (this.creatorFromPause && this.running) {
+      this.creatorFromPause = false;
+      this.openPause();
+      return;
+    }
+    this.creatorFromPause = false;
+    this.paused = true;
+    this.ui.showStart(this.hasSave());
+  }
+
+  applyCharacter(character) {
+    if (!character) return;
+    this.state.character = { ...defaultCharacter(), ...character };
+    this.state.shirt = this.state.character.shirt;
+    if (this.player) this.player.applyAppearance(this.state.character);
+  }
+
+  applyHomeDecor() {
+    if (!this.city?.clearPlacedDecor) return;
+    this.city.clearPlacedDecor();
+    for (const entry of this.state.homeDecor || []) {
+      if (!entry || !entry.kind) continue;
+      this.city.addPlacedDecor(entry.kind, entry.x, entry.z, entry.ry || 0);
+    }
+  }
+
+  isAtHome() {
+    if (!this.state || this.inside || this.inPolice || this.jailed) return false;
+    const p = this.player?.position;
+    if (!p) return false;
+    const apt = this.city.apartment;
+    if (apartmentContains(apt, p.x, p.z)) return true;
+    const mansion = this.city.mansion;
+    if (this.state.mansion && mansion?.house && boxContains(mansion.house, p.x, p.z)) return true;
+    return false;
+  }
+
+  homeName() {
+    return this.state?.mansion ? 'Mansão Aurora' : 'Edifício Aurora';
   }
 
   hasSave() {
@@ -199,6 +316,11 @@ export class Game {
 
     window.addEventListener('keydown', (e) => {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
+      if (e.code === 'Tab' && !e.repeat) {
+        if (this.ui.phoneOpen) this.closePhone();
+        else if (this.running && !this.cutscene && !this.ui.pauseOpen && !this.ui.creatorOpen) this.openPhone(this.phoneTab || 'bank');
+        return;
+      }
       this.keys.add(e.code);
 
       if (e.code === 'KeyE' && !e.repeat) this.onInteract();
@@ -207,7 +329,7 @@ export class Game {
       if (e.code === 'Space' && !e.repeat) {
         if (this.canPlay() && !this.riding && !this.driving) this.player.jump();
       }
-      if (this.ui.shopOpen && /^Digit[1-4]$/.test(e.code)) {
+      if (this.ui.shopOpen && /^Digit[1-9]$/.test(e.code)) {
         const idx = Number(e.code.slice(5)) - 1;
         this.buyItem(idx);
       }
@@ -273,7 +395,10 @@ export class Game {
   }
 
   get blockingUI() {
-    return !!(this.ui && (this.ui.dialogueOpen || this.ui.shopOpen || this.ui.busOpen || this.ui.pauseOpen || this.ui.helpOpen));
+    return !!(this.ui && (
+      this.ui.dialogueOpen || this.ui.shopOpen || this.ui.busOpen || this.ui.pauseOpen
+      || this.ui.helpOpen || this.ui.phoneOpen || this.ui.creatorOpen
+    ));
   }
 
   canPlay() {
@@ -291,8 +416,16 @@ export class Game {
 
   onEscape() {
     if (!this.ui) return;
+    if (this.ui.creatorOpen) {
+      this.cancelCreator();
+      return;
+    }
     if (this.ui.helpOpen) {
       this.ui.closeHelp();
+      return;
+    }
+    if (this.ui.phoneOpen) {
+      this.closePhone();
       return;
     }
     if (this.ui.shopOpen) {
@@ -346,7 +479,7 @@ export class Game {
     this.lastPrompt = null;
     this.keys.clear();
     this.busStopId = stopId;
-    this.ui.openBus(BUS_STOPS, this.state.money, stopId, (idx) => this.travelBus(idx));
+    this.ui.openBus(BUS_STOPS, this.state.money, stopId, (idx) => this.travelBus(idx), this.state.bank);
     document.exitPointerLock?.();
   }
 
@@ -375,7 +508,7 @@ export class Game {
     const distance = from ? Math.hypot(dest.x - from.x, dest.z - from.z) : 0;
     const hours = 0.25 + Math.min(1.1, distance / 500);
 
-    this.state.money -= BUS_FARE;
+    this.spendMoney(BUS_FARE, `Passagem de ônibus · ${dest.name}`);
     this.ui.closeBus();
     this.ui.fade(true);
     this.cutscene = true;
@@ -415,14 +548,18 @@ export class Game {
   }
 
   // ---------- fluxo de jogo ----------
-  startNew(fromPause = false) {
-    this.state = this.defaultState();
+  startNew(payload = null, fromPause = false) {
+    const character = { ...defaultCharacter(), ...(payload?.character || {}) };
+    const traits = traitList(payload?.traits || []);
+    this.state = this.defaultState(character, traits);
+    this.running = true;
+    this.creatorFromPause = false;
     this.riding = false;
     this.driving = false;
     this.cutscene = false;
     this.paused = false;
-    this.running = true;
     this.lowWarn = {};
+    this.warned = {};
     this.exitHouse(true);
     this.exitPolice(true);
     this.resetJail();
@@ -432,7 +569,9 @@ export class Game {
     this.player.teleport(this.city.spawn.x, this.city.spawn.y, this.city.spawn.z);
     this.player.facing = 0;
     this.player.group.rotation.y = 0;
-    this.player.setShirt(this.state.shirt);
+    this.applyCharacter(this.state.character);
+    this.player.applyAppearance(this.state.character);
+    this.applyHomeDecor();
     if (this.city.setMansionOwned) this.city.setMansionOwned(false);
     this.bike.position.set(this.city.bikeSpawn.x, 0.02, this.city.bikeSpawn.z);
     this.bike.heading = this.city.bikeSpawn.rot;
@@ -445,6 +584,7 @@ export class Game {
     this.cameraDist = CONFIG.camera.distance;
     this.currentDist = CONFIG.camera.distance;
 
+    this.ui.closeCreator();
     this.ui.hideStart();
     this.ui.hidePause();
     this.ui.showHud();
@@ -453,7 +593,10 @@ export class Game {
     this.save();
 
     if (fromPause) this.ui.notify('Novo jogo iniciado. Boa sorte!', 'good');
-    else this.ui.notify('Bem-vindo! WASD para andar e arraste o mouse para olhar.', 'good');
+    else {
+      const name = this.state.character.name || 'Morador';
+      this.ui.notify(`${name}, seja bem-vindo ao bairro! WASD para andar, Tab abre o celular.`, 'good');
+    }
   }
 
   loadAndStart() {
@@ -486,7 +629,7 @@ export class Game {
       facing = h;
     }
     const data = {
-      v: 1,
+      v: SAVE_VERSION,
       state: this.state,
       player: {
         x: pos.x,
@@ -498,11 +641,18 @@ export class Game {
         z: this.bike.position.z,
         rot: this.bike.heading,
       },
-      car: {
+      car: this.car ? {
         x: this.car.position.x,
         z: this.car.position.z,
         rot: this.car.heading,
-      },
+      } : null,
+      npcs: (this.npcs || []).map((npc) => ({
+        x: npc.position.x,
+        z: npc.position.z,
+        facing: npc.facing,
+        segment: npc.segment,
+        pauseTimer: npc.pauseTimer,
+      })),
       savedAt: Date.now(),
     };
     try {
@@ -510,6 +660,109 @@ export class Game {
     } catch {
       /* armazenamento indisponível */
     }
+  }
+
+  sanitizeState(data) {
+    const s = data?.state || {};
+    const character = { ...defaultCharacter(), ...(s.character || {}) };
+    if (!s.character && typeof s.shirt === 'string') character.shirt = s.shirt;
+    if (!s.character && typeof s.skin === 'string') character.skin = s.skin;
+
+    const fresh = this.defaultState(character, traitList(s.traits || []));
+    const state = fresh;
+
+    if (Number.isFinite(s.money)) state.money = Math.max(0, s.money);
+    if (Number.isFinite(s.bank)) state.bank = Math.max(0, s.bank);
+    if (Number.isFinite(s.debt)) state.debt = Math.max(0, s.debt);
+    if (s.needs && typeof s.needs === 'object') {
+      for (const key of Object.keys(state.needs)) {
+        if (Number.isFinite(s.needs[key])) state.needs[key] = clamp(s.needs[key], 0, 100);
+      }
+    }
+    if (Number.isFinite(s.time)) state.time = clamp(s.time, 0, 23.999);
+    if (Number.isFinite(s.day)) state.day = Math.max(1, Math.floor(s.day));
+    if (s.cooldowns && typeof s.cooldowns === 'object') state.cooldowns = { ...s.cooldowns };
+    if (s.talks && typeof s.talks === 'object') state.talks = { ...s.talks };
+    if (s.loot && typeof s.loot === 'object') state.loot = { ...s.loot };
+    if (Number.isFinite(s.wanted)) state.wanted = clamp(s.wanted, 0, 100);
+    if (Number.isFinite(s.fishCaught)) state.fishCaught = Math.max(0, Math.floor(s.fishCaught));
+    state.mansion = !!s.mansion;
+
+    state.inventory = sanitizeInventory(
+      Array.isArray(s.inventory) ? s.inventory : (s.inventory ? [] : starterInventory())
+    );
+    if (!Array.isArray(s.inventory) && !s.character) state.inventory = starterInventory();
+
+    state.equipped = {};
+    if (s.equipped && typeof s.equipped === 'object') {
+      for (const [slot, id] of Object.entries(s.equipped)) {
+        if (typeof id === 'string' && itemDef(id)) state.equipped[slot] = id;
+      }
+    }
+
+    state.transactions = [];
+    if (Array.isArray(s.transactions)) {
+      for (const tx of s.transactions.slice(0, 60)) {
+        if (!tx || !Number.isFinite(tx.amount)) continue;
+        state.transactions.push({
+          amount: tx.amount,
+          label: typeof tx.label === 'string' ? tx.label : 'Movimentação',
+          account: tx.account === 'bank' || tx.account === 'debt' ? tx.account : 'wallet',
+          day: Number.isFinite(tx.day) ? Math.max(1, Math.floor(tx.day)) : state.day,
+          time: Number.isFinite(tx.time) ? clamp(tx.time, 0, 23.999) : state.time,
+        });
+      }
+    }
+    if (!state.transactions.length) {
+      state.transactions.push({
+        amount: state.money,
+        label: 'Saldo ao carregar o jogo',
+        account: 'wallet',
+        day: state.day,
+        time: state.time,
+      });
+    }
+
+    if (s.profession && typeof s.profession === 'object') {
+      const job = JOBS[s.profession.id] || JOBS.market;
+      state.profession = {
+        id: job.id,
+        name: typeof s.profession.name === 'string' ? s.profession.name : job.name,
+        place: typeof s.profession.place === 'string' ? s.profession.place : job.place,
+        level: Math.max(1, Math.floor(Number(s.profession.level) || 1)),
+        xp: Math.max(0, Math.floor(Number(s.profession.xp) || 0)),
+        shifts: Math.max(0, Math.floor(Number(s.profession.shifts) || 0)),
+      };
+    }
+    if (s.relationships && typeof s.relationships === 'object') {
+      state.relationships = { ...s.relationships };
+    }
+
+    const total = state.day * 24 + state.time;
+    const fin = s.finances && typeof s.finances === 'object' ? s.finances : null;
+    state.finances = {
+      rentDue: fin && Number.isFinite(fin.rentDue) ? fin.rentDue : total + 48,
+      billsDue: fin && Number.isFinite(fin.billsDue) ? fin.billsDue : total + 24,
+      lastRent: fin && Number.isFinite(fin.lastRent) ? fin.lastRent : 0,
+      lastBills: fin && Number.isFinite(fin.lastBills) ? fin.lastBills : 0,
+    };
+
+    state.homeDecor = [];
+    if (Array.isArray(s.homeDecor)) {
+      for (const entry of s.homeDecor.slice(0, 30)) {
+        if (!entry || !['planta', 'luminaria', 'quadro', 'vaso'].includes(entry.kind)) continue;
+        if (!Number.isFinite(entry.x) || !Number.isFinite(entry.z)) continue;
+        state.homeDecor.push({
+          kind: entry.kind,
+          x: entry.x,
+          z: entry.z,
+          ry: Number.isFinite(entry.ry) ? entry.ry : 0,
+        });
+      }
+    }
+
+    state.shirt = character.shirt;
+    return state;
   }
 
   load() {
@@ -520,7 +773,6 @@ export class Game {
       return false;
     }
     if (!data || !data.state) return false;
-    const s = data.state;
     this.inside = false;
     this.inPolice = false;
     this.lastOutdoor = null;
@@ -528,27 +780,13 @@ export class Game {
     this.policeInterior.close();
     this.jail.close();
     this.resetJail();
-    this.player.floorY = 0.07;
-    this.state = this.defaultState();
-    this.state.money = Number.isFinite(s.money) ? s.money : CONFIG.start.money;
-    if (s.needs) {
-      for (const k of Object.keys(this.state.needs)) {
-        if (Number.isFinite(s.needs[k])) this.state.needs[k] = clamp(s.needs[k], 0, 100);
-      }
-    }
-    if (Number.isFinite(s.time)) this.state.time = clamp(s.time, 0, 23.999);
-    if (Number.isFinite(s.day)) this.state.day = Math.max(1, Math.floor(s.day));
-    if (s.cooldowns && typeof s.cooldowns === 'object') this.state.cooldowns = s.cooldowns;
-    if (s.talks) this.state.talks = s.talks;
-    if (s.loot && typeof s.loot === 'object') this.state.loot = s.loot;
-    if (Number.isFinite(s.wanted)) this.state.wanted = clamp(s.wanted, 0, 100);
-    if (Number.isFinite(s.fishCaught)) this.state.fishCaught = Math.max(0, Math.floor(s.fishCaught));
-    this.state.mansion = !!s.mansion;
+
+    this.state = this.sanitizeState(data);
+    this.applyCharacter(this.state.character);
+    this.applyHomeDecor();
     if (this.city.setMansionOwned) this.city.setMansionOwned(this.state.mansion);
-    if (s.shirt) {
-      this.state.shirt = s.shirt;
-      this.player.setShirt(s.shirt);
-    }
+
+    this.player.floorY = 0.07;
     if (data.player && Number.isFinite(data.player.x)) {
       this.player.teleport(data.player.x, 0.07, data.player.z);
       this.player.facing = Number.isFinite(data.player.facing) ? data.player.facing : 0;
@@ -572,6 +810,24 @@ export class Game {
         this.car.reset(this.city.carSpawn);
       }
     }
+    if (Array.isArray(data.npcs) && this.npcs) {
+      data.npcs.forEach((entry, idx) => {
+        const npc = this.npcs[idx];
+        if (!npc || !entry) return;
+        if (Number.isFinite(entry.x) && Number.isFinite(entry.z)) {
+          npc.position.x = entry.x;
+          npc.position.z = entry.z;
+        }
+        if (Number.isFinite(entry.facing)) {
+          npc.facing = entry.facing;
+          npc.group.rotation.y = entry.facing;
+        }
+        if (Number.isInteger(entry.segment) && npc.route) {
+          npc.segment = ((entry.segment % npc.route.length) + npc.route.length) % npc.route.length;
+        }
+        if (Number.isFinite(entry.pauseTimer)) npc.pauseTimer = entry.pauseTimer;
+      });
+    }
     this.riding = false;
     this.driving = false;
     this.player.group.visible = true;
@@ -587,6 +843,110 @@ export class Game {
     return this.state.day * 24 + this.state.time;
   }
 
+  addTransaction(amount, label, account = 'wallet') {
+    if (!this.state) return;
+    const st = this.state;
+    if (!Array.isArray(st.transactions)) st.transactions = [];
+    st.transactions.unshift({
+      amount: Math.round(amount),
+      label,
+      account,
+      day: st.day,
+      time: st.time,
+    });
+    if (st.transactions.length > 40) st.transactions.length = 40;
+  }
+
+  addMoney(amount, label) {
+    if (!this.state || !Number.isFinite(amount) || amount === 0) return;
+    this.state.money = Math.max(0, this.state.money + amount);
+    this.addTransaction(amount, label, 'wallet');
+  }
+
+  spendMoney(amount, label) {
+    if (!this.state || !Number.isFinite(amount) || amount < 0) return false;
+    if (this.state.money < amount) return false;
+    this.state.money -= amount;
+    this.addTransaction(-amount, label, 'wallet');
+    return true;
+  }
+
+  rentAmount() {
+    if (!this.state || this.state.mansion) return 0;
+    const base = CONFIG.finance.apartmentRent;
+    const factor = hasTrait(this.state, 'organizado') ? 0.85 : 1;
+    return Math.round(base * factor);
+  }
+
+  billsAmount() {
+    if (!this.state) return 0;
+    const base = this.state.mansion ? CONFIG.finance.mansionBills : CONFIG.finance.apartmentBills;
+    const factor = hasTrait(this.state, 'organizado') ? 0.85 : 1;
+    return Math.round(base * factor);
+  }
+
+  dueLabel(totalHoursValue) {
+    const total = Math.max(0, totalHoursValue || 0);
+    const day = Math.max(1, Math.floor(total / 24));
+    const time = ((total % 24) + 24) % 24;
+    return `Vence no dia ${day} às ${formatClock(time)}`;
+  }
+
+  // Cobra uma conta: banco primeiro, depois carteira e o restante vira dívida.
+  chargeAmount(amount, label) {
+    const st = this.state;
+    if (!st || amount <= 0) return 0;
+    let left = Math.round(amount);
+    let paid = 0;
+
+    const fromBank = Math.min(st.bank || 0, left);
+    if (fromBank > 0) {
+      st.bank -= fromBank;
+      left -= fromBank;
+      paid += fromBank;
+      this.addTransaction(-fromBank, label, 'bank');
+    }
+    const fromWallet = Math.min(st.money || 0, left);
+    if (fromWallet > 0) {
+      st.money -= fromWallet;
+      left -= fromWallet;
+      paid += fromWallet;
+      this.addTransaction(-fromWallet, label, 'wallet');
+    }
+    if (left > 0) {
+      st.debt = Math.min(CONFIG.finance.maxDebt, (st.debt || 0) + left);
+      this.addTransaction(-left, `${label} (fiado)`, 'debt');
+      this.ui?.notify(`${label}: faltaram R$ ${left}. Virou dívida.`, 'bad');
+    }
+    return paid;
+  }
+
+  processFinances() {
+    const st = this.state;
+    if (!st || !st.finances) return;
+    const total = this.totalHours();
+    let guard = 0;
+    while (total >= st.finances.billsDue && guard++ < 6) {
+      const amount = this.billsAmount();
+      if (amount > 0) {
+        this.chargeAmount(amount, 'Contas da casa');
+        this.ui?.notify(`Contas da casa: R$ ${amount} cobrados.`, 'warn');
+      }
+      st.finances.lastBills = amount;
+      st.finances.billsDue += WEEK_HOURS;
+    }
+    guard = 0;
+    while (total >= st.finances.rentDue && guard++ < 6) {
+      const amount = this.rentAmount();
+      if (amount > 0) {
+        this.chargeAmount(amount, 'Aluguel do apartamento');
+        this.ui?.notify(`Aluguel: R$ ${amount} cobrados.`, 'warn');
+      }
+      st.finances.lastRent = amount;
+      st.finances.rentDue += WEEK_HOURS;
+    }
+  }
+
   advance(hours) {
     const st = this.state;
     st.time += hours;
@@ -594,41 +954,66 @@ export class Game {
       st.time -= 24;
       st.day += 1;
     }
-    for (const key of ['hunger', 'thirst', 'sleep', 'hygiene']) {
-      const rate = CONFIG.needs[`${key}PerHour`] || 0;
+
+    const atletico = hasTrait(st, 'atletico');
+    const timido = hasTrait(st, 'timido');
+    for (const key of ['hunger', 'thirst', 'sleep', 'hygiene', 'fun', 'social', 'energy']) {
+      let rate = CONFIG.needs[`${key}PerHour`] || 0;
+      if (key === 'energy' && atletico) rate *= 0.75;
+      if (key === 'social' && timido) rate *= 0.65;
       st.needs[key] = clamp(st.needs[key] - rate * hours, 0, 100);
     }
+
+    // consequências reais de negligenciar fome, sede e sono
+    if (st.needs.hunger <= 0.01) {
+      st.needs.energy = clamp(st.needs.energy - 1.6 * hours, 0, 100);
+    }
+    if (st.needs.thirst <= 0.01) {
+      st.needs.energy = clamp(st.needs.energy - 2.0 * hours, 0, 100);
+    }
+    if (st.needs.sleep <= 0.01) {
+      st.needs.energy = clamp(st.needs.energy - 1.2 * hours, 0, 100);
+      st.needs.fun = clamp(st.needs.fun - 0.8 * hours, 0, 100);
+    }
+
+    this.processFinances();
   }
 
   syncHud(force = false) {
     if (!this.ui || !this.state) return;
     if (!force) return;
     this.ui.setClock(this.state.time, this.state.day);
-    this.ui.setMoney(this.state.money);
+    this.ui.setMoney(this.state.money, this.state.bank || 0);
     this.ui.setNeeds(this.state.needs);
     this.ui.setWanted(this.state.wanted || 0);
     if (this.ui.setFish) this.ui.setFish(this.state.fishCaught || 0);
   }
 
-  openShop() {
+  openShop(kind = 'market') {
     this.ui.setPrompt(null);
     this.lastPrompt = null;
     this.keys.clear();
-    this.ui.openShop(SHOP_ITEMS, this.state.money, (idx) => this.buyItem(idx));
+    this.shopKind = kind;
+    this.shopItems = kind === 'clothes' ? CLOTHES_ITEMS : SHOP_ITEMS;
+    const meta = kind === 'clothes'
+      ? { chip: 'LOJA DE ROUPAS', title: 'Estação Moda', bank: this.state.bank || 0 }
+      : { chip: 'MERCADO', title: 'Bom Preço', bank: this.state.bank || 0 };
+    this.ui.openShop(this.shopItems, this.state.money, (idx) => this.buyItem(idx), meta);
     document.exitPointerLock?.();
   }
 
   buyItem(idx) {
-    const item = SHOP_ITEMS[idx];
+    const item = this.shopItems?.[idx];
     if (!item) return;
     if (this.state.money < item.price) {
-      this.ui.notify('Dinheiro insuficiente para essa compra.', 'warn');
+      this.ui.notify('Carteira insuficiente. Deposite/saque no celular ou ganhe mais.', 'warn');
+      this.ui.updateShopMoney(this.state.money, this.shopItems, this.state.bank || 0);
       return;
     }
-    this.state.money -= item.price;
-    applyEffect(this.state.needs, item.effect);
-    this.ui.notify(`${item.name} — R$ ${item.price}`, 'good');
-    this.ui.updateShopMoney(this.state.money, SHOP_ITEMS);
+    this.spendMoney(item.price, `Compra: ${item.name}`);
+    addItem(this.state.inventory, item.id, 1);
+    this.ui.notify(`${item.name} foi para o inventário (Tab).`, 'good');
+    this.ui.updateShopMoney(this.state.money, this.shopItems, this.state.bank || 0);
     this.syncHud(true);
     this.save();
   }
@@ -640,10 +1025,25 @@ export class Game {
       this.ui.notify('Sem turno disponível agora. Volte mais tarde.', 'warn');
       return;
     }
+    const pay = jobPay(job, this.state);
     this.advance(job.hours);
-    this.state.money += job.pay;
+    this.addMoney(pay, `Salário: ${job.name}`);
+
+    const prof = this.state.profession;
+    prof.id = job.id;
+    prof.name = job.name;
+    prof.place = job.place;
+    prof.shifts = (prof.shifts || 0) + 1;
+    prof.xp = (prof.xp || 0) + job.xp;
+    let leveled = false;
+    while (prof.xp >= prof.level * 100) {
+      prof.xp -= prof.level * 100;
+      prof.level += 1;
+      leveled = true;
+    }
+
     this.state.cooldowns.job = now + job.cooldown;
-    this.ui.notify(`${job.message}: +R$ ${job.pay}`, 'good');
+    this.ui.notify(`${job.message}: +R$ ${pay}${leveled ? ` · Nível ${prof.level}!` : ''}`, 'good');
     this.syncHud(true);
     this.save();
   }
@@ -653,7 +1053,7 @@ export class Game {
       this.ui.notify('Sem dinheiro para comer aqui hoje.', 'warn');
       return;
     }
-    this.state.money -= RESTAURANT.price;
+    this.spendMoney(RESTAURANT.price, `Restaurante: ${RESTAURANT.name}`);
     this.advance(RESTAURANT.hours);
     applyEffect(this.state.needs, RESTAURANT.effect);
     this.ui.notify(`${RESTAURANT.name} — R$ ${RESTAURANT.price}`, 'good');
@@ -666,26 +1066,16 @@ export class Game {
       this.ui.notify('Ingresso custa R$ 24. Falta dinheiro.', 'warn');
       return;
     }
-    this.state.money -= CINEMA.price;
+    this.spendMoney(CINEMA.price, 'Cinema: sessão no Cine Estrela');
     this.advance(CINEMA.hours);
+    applyEffect(this.state.needs, CINEMA.effect);
     this.ui.notify('Você assistiu a uma sessão no Cine Estrela.', 'good');
     this.syncHud(true);
     this.save();
   }
 
   buyClothes() {
-    if (!canPay(this.state, CLOTHES.price)) {
-      this.ui.notify('A camisa custa R$ 70. Volte quando puder.', 'warn');
-      return;
-    }
-    this.state.money -= CLOTHES.price;
-    let color = CLOTHES.colors[Math.floor(Math.random() * CLOTHES.colors.length)];
-    if (color === this.state.shirt) color = CLOTHES.colors[0];
-    this.state.shirt = color;
-    this.player.setShirt(color);
-    this.ui.notify('Camisa nova! Você está estiloso.', 'good');
-    this.syncHud(true);
-    this.save();
+    this.openShop('clothes');
   }
 
   buyMansion() {
@@ -698,7 +1088,7 @@ export class Game {
       this.ui.notify(`A Mansão Aurora custa R$ ${MANSION_PRICE}. Faltam R$ ${missing}.`, 'warn');
       return;
     }
-    this.state.money -= MANSION_PRICE;
+    this.spendMoney(MANSION_PRICE, 'Compra da Mansão Aurora');
     this.state.mansion = true;
     if (this.city.setMansionOwned) this.city.setMansionOwned(true);
     this.ui.notify('Parabéns! A Mansão Aurora é sua. O portão está aberto.', 'good');
@@ -706,6 +1096,210 @@ export class Game {
     this.lastPrompt = null;
     this.ui.setPrompt(null);
     this.syncHud(true);
+    this.save();
+  }
+
+  // ---------- celular ----------
+  buildPhoneView() {
+    this.state.atHome = this.isAtHome();
+    return {
+      state: this.state,
+      homeName: this.homeName(),
+      profession: this.state.profession,
+      rent: {
+        amount: this.rentAmount(),
+        dueLabel: this.dueLabel(this.state.finances.rentDue),
+      },
+      bills: {
+        amount: this.billsAmount(),
+        dueLabel: this.dueLabel(this.state.finances.billsDue),
+      },
+    };
+  }
+
+  openPhone(tab = 'bank') {
+    if (!this.running || this.cutscene) return;
+    this.phoneTab = tab;
+    this.keys.clear();
+    this.dragging = false;
+    this.ui.setPrompt(null);
+    this.lastPrompt = null;
+    this.ui.openPhone(this.buildPhoneView(), tab);
+    document.exitPointerLock?.();
+  }
+
+  refreshPhone() {
+    if (!this.ui.phoneOpen) return;
+    this.ui.setPhoneView(this.buildPhoneView());
+  }
+
+  closePhone() {
+    this.ui.closePhone();
+    this.lastPrompt = null;
+    this.requestLock();
+  }
+
+  handlePhoneAction(action) {
+    if (!action || !action.action) return;
+    const st = this.state;
+    switch (action.action) {
+      case 'set-amount':
+        this.ui.setBankAmount(action.amount);
+        return;
+      case 'deposit': {
+        const amount = Math.max(0, Math.floor(action.amount || 0));
+        if (amount <= 0) return this.ui.notify('Informe um valor maior que zero.', 'warn');
+        if (st.money < amount) return this.ui.notify('Carteira insuficiente para esse depósito.', 'warn');
+        st.money -= amount;
+        st.bank += amount;
+        this.addTransaction(-amount, 'Depósito na conta', 'wallet');
+        this.addTransaction(amount, 'Depósito recebido', 'bank');
+        this.ui.notify(`Depósito de R$ ${amount} concluído.`, 'good');
+        break;
+      }
+      case 'withdraw': {
+        const amount = Math.max(0, Math.floor(action.amount || 0));
+        if (amount <= 0) return this.ui.notify('Informe um valor maior que zero.', 'warn');
+        if (st.bank < amount) return this.ui.notify('Saldo bancário insuficiente.', 'warn');
+        st.bank -= amount;
+        st.money += amount;
+        this.addTransaction(-amount, 'Saque da conta', 'bank');
+        this.addTransaction(amount, 'Saque em espécie', 'wallet');
+        this.ui.notify(`Saque de R$ ${amount} concluído.`, 'good');
+        break;
+      }
+      case 'use-item':
+        return this.useInventoryItem(action.id);
+      case 'equip-item':
+        return this.equipInventoryItem(action.id);
+      case 'place-item':
+        return this.placeInventoryItem(action.id);
+      case 'pay-rent':
+        return this.payRent();
+      case 'pay-bills':
+        return this.payBills();
+      case 'pay-debt':
+        return this.payDebt();
+      default:
+        return;
+    }
+    this.syncHud(true);
+    this.refreshPhone();
+    this.save();
+  }
+
+  useInventoryItem(id) {
+    const def = itemDef(id);
+    if (!def) return;
+    if (!removeItem(this.state.inventory, id, 1)) return;
+    if (def.effect) applyEffect(this.state.needs, def.effect);
+    if (def.useHours) this.advance(def.useHours);
+    const extras = def.effect
+      ? Object.entries(def.effect)
+        .filter(([key]) => ['hunger', 'thirst', 'sleep', 'hygiene', 'fun', 'social', 'energy'].includes(key))
+        .map(([key, val]) => `${NEED_SHORT[key] || key} ${val > 0 ? '+' : ''}${val}`)
+        .join(' · ')
+      : '';
+    this.ui.notify(`Usou ${def.name}${extras ? ` · ${extras}` : ''}.`, 'good');
+    this.syncHud(true);
+    this.refreshPhone();
+    this.save();
+  }
+
+  equipInventoryItem(id) {
+    const def = itemDef(id);
+    if (!def || !def.slot) return;
+    if (!this.state.inventory.some((it) => it.id === id)) return;
+    this.state.equipped[def.slot] = id;
+    if (def.slot === 'accessory') {
+      this.state.character.accessory = def.accessory || 'none';
+    } else if (def.color) {
+      this.state.character[def.slot] = def.color;
+    }
+    this.applyCharacter(this.state.character);
+    this.ui.notify(`${def.name} equipado.`, 'good');
+    this.syncHud(true);
+    this.refreshPhone();
+    this.save();
+  }
+
+  placeInventoryItem(id) {
+    const def = itemDef(id);
+    if (!def || def.category !== 'decor' || !def.placeKind) return;
+    if (!this.isAtHome()) {
+      this.ui.notify('Você precisa estar em casa para colocar decoração.', 'warn');
+      return;
+    }
+    if (!removeItem(this.state.inventory, id, 1)) return;
+    const p = this.player.position;
+    const entry = {
+      kind: def.placeKind,
+      x: Math.round(p.x * 100) / 100,
+      z: Math.round(p.z * 100) / 100,
+      ry: Math.round(this.player.facing * 100) / 100,
+    };
+    this.state.homeDecor.push(entry);
+    this.applyHomeDecor();
+    this.ui.notify(`${def.name} colocada em ${this.homeName()}.`, 'good');
+    this.syncHud(true);
+    this.refreshPhone();
+    this.save();
+  }
+
+  payRent() {
+    const amount = this.rentAmount();
+    if (amount <= 0) {
+      this.ui.notify('A mansão é sua: não há aluguel para pagar.', 'good');
+      return;
+    }
+    this.chargeAmount(amount, 'Aluguel do apartamento');
+    this.state.finances.rentDue += WEEK_HOURS;
+    this.ui.notify(`Aluguel de R$ ${amount} pago adiantado.`, 'good');
+    this.syncHud(true);
+    this.refreshPhone();
+    this.save();
+  }
+
+  payBills() {
+    const amount = this.billsAmount();
+    if (amount <= 0) {
+      this.ui.notify('Sem contas pendentes.', 'good');
+      return;
+    }
+    this.chargeAmount(amount, 'Contas da casa');
+    this.state.finances.billsDue += WEEK_HOURS;
+    this.ui.notify(`Contas de R$ ${amount} pagas adiantado.`, 'good');
+    this.syncHud(true);
+    this.refreshPhone();
+    this.save();
+  }
+
+  payDebt() {
+    const st = this.state;
+    const debt = Math.max(0, Math.round(st.debt || 0));
+    if (debt <= 0) {
+      this.ui.notify('Você não tem dívidas.', 'good');
+      return;
+    }
+    let left = debt;
+    const fromBank = Math.min(st.bank, left);
+    if (fromBank > 0) {
+      st.bank -= fromBank;
+      left -= fromBank;
+      this.addTransaction(-fromBank, 'Pagamento de dívida', 'bank');
+    }
+    const fromWallet = Math.min(st.money, left);
+    if (fromWallet > 0) {
+      st.money -= fromWallet;
+      left -= fromWallet;
+      this.addTransaction(-fromWallet, 'Pagamento de dívida', 'wallet');
+    }
+    st.debt = left;
+    const paid = debt - left;
+    if (paid > 0) this.ui.notify(`R$ ${paid} da dívida foram pagos.`, 'good');
+    if (left > 0) this.ui.notify(`Ainda faltam R$ ${left}. Deposite ou trabalhe mais.`, 'warn');
+    this.syncHud(true);
+    this.refreshPhone();
     this.save();
   }
 
@@ -718,6 +1312,9 @@ export class Game {
     this.state.cooldowns.fridge = now + 3;
     this.state.needs.hunger = clamp(this.state.needs.hunger + 26, 0, 100);
     this.state.needs.thirst = clamp(this.state.needs.thirst + 14, 0, 100);
+    if (hasTrait(this.state, 'caseiro')) {
+      this.state.needs.fun = clamp(this.state.needs.fun + 6, 0, 100);
+    }
     this.ui.notify('Você comeu as sobras e bebeu água gelada.', 'good');
     this.syncHud(true);
     this.save();
@@ -746,15 +1343,21 @@ export class Game {
     const now = this.totalHours();
     if ((this.state.cooldowns.tv || 0) > now) return;
     this.state.cooldowns.tv = now + 0.8;
+    const funGain = hasTrait(this.state, 'caseiro') ? 22 : 13;
     this.advance(0.8);
-    this.ui.notify('Você descansou vendo TV.', '');
+    this.state.needs.fun = clamp(this.state.needs.fun + funGain, 0, 100);
+    this.state.needs.energy = clamp(this.state.needs.energy + 4, 0, 100);
+    this.ui.notify(`Você descansou vendo TV. Diversão +${funGain}.`, 'good');
     this.syncHud(true);
     this.save();
   }
 
   trainAtGym() {
+    const funGain = hasTrait(this.state, 'atletico') ? 18 : 12;
     this.advance(1.5);
     this.state.needs.hygiene = clamp(this.state.needs.hygiene - 14, 0, 100);
+    this.state.needs.fun = clamp(this.state.needs.fun + funGain, 0, 100);
+    this.state.needs.energy = clamp(this.state.needs.energy - (hasTrait(this.state, 'atletico') ? 5 : 10), 0, 100);
     this.ui.notify('Treino concluído! Sua roupa pede um banho.', 'good');
     this.syncHud(true);
     this.save();
@@ -763,6 +1366,9 @@ export class Game {
   playFootball() {
     this.advance(1);
     this.state.needs.hygiene = clamp(this.state.needs.hygiene - 10, 0, 100);
+    this.state.needs.fun = clamp(this.state.needs.fun + 20, 0, 100);
+    this.state.needs.social = clamp(this.state.needs.social + 10, 0, 100);
+    this.state.needs.energy = clamp(this.state.needs.energy - 8, 0, 100);
     this.ui.notify('Você jogou bola no parque. Que tarde boa!', 'good');
     this.syncHud(true);
     this.save();
@@ -770,7 +1376,9 @@ export class Game {
 
   restAtFountain() {
     this.advance(0.5);
-    this.ui.notify('Você descansou ouvindo a água da fonte.', '');
+    this.state.needs.fun = clamp(this.state.needs.fun + 7, 0, 100);
+    this.state.needs.energy = clamp(this.state.needs.energy + 4, 0, 100);
+    this.ui.notify('Você descansou ouvindo a água da fonte.', 'good');
     this.syncHud(true);
     this.save();
   }
@@ -803,6 +1411,8 @@ export class Game {
     else hours = Math.min(8, 20 - t);
     this.advance(hours);
     this.state.needs.sleep = 100;
+    this.state.needs.energy = 100;
+    this.state.needs.fun = clamp(this.state.needs.fun + (hasTrait(this.state, 'caseiro') ? 14 : 8), 0, 100);
     this.ui.notify(`Você dormiu ${hours.toFixed(1)}h e acordou renovado.`, 'good');
     this.syncHud(true);
     this.save();
@@ -833,10 +1443,14 @@ export class Game {
       const npc = this.focus.npc;
       const total = (this.state.talks[npc.name] || 0) + 1;
       this.state.talks[npc.name] = total;
+      const gain = hasTrait(this.state, 'extrovertido') ? 12 : hasTrait(this.state, 'timido') ? 4 : 7;
+      this.state.needs.social = clamp(this.state.needs.social + gain, 0, 100);
+      this.state.relationships[npc.name] = (this.state.relationships[npc.name] || 0) + 1;
       const extra = total === 3 ? ' A gente já se conhece bem, hein?' : '';
       this.ui.showDialogue(npc.name, [...npc.lines.slice(0, 3), extra].filter(Boolean));
       this.ui.setPrompt(null);
       this.lastPrompt = null;
+      this.syncHud(true);
       this.save();
       return;
     }
@@ -1083,14 +1697,14 @@ export class Game {
     this.interior.collect(lootItem);
     const heat = lootItem.type === 'money' ? 45 : 22;
     if (lootItem.type === 'money') {
-      this.state.money += lootItem.amount;
+      this.addMoney(lootItem.amount, 'Dinheiro encontrado em casa');
       this.ui.notify(`Você roubou R$ ${lootItem.amount} (procurado +${heat}%).`, 'warn');
     } else if (lootItem.type === 'hunger') {
-      this.state.needs.hunger = clamp(this.state.needs.hunger + lootItem.amount, 0, 100);
-      this.ui.notify(`Você roubou um lanche (procurado +${heat}%).`, 'warn');
+      addItem(this.state.inventory, 'lanche', 1);
+      this.ui.notify(`Você achou um lanche e guardou no inventário (procurado +${heat}%).`, 'warn');
     } else if (lootItem.type === 'thirst') {
-      this.state.needs.thirst = clamp(this.state.needs.thirst + lootItem.amount, 0, 100);
-      this.ui.notify(`Você roubou uma garrafa de água (procurado +${heat}%).`, 'warn');
+      addItem(this.state.inventory, 'agua', 1);
+      this.ui.notify(`Você achou uma água e guardou no inventário (procurado +${heat}%).`, 'warn');
     }
     this.raiseWanted(heat);
     this.focus = null;
@@ -1138,7 +1752,10 @@ export class Game {
     this.player.group.visible = true;
 
     const fine = Math.min(Math.round(this.state.money), 30);
-    this.state.money = Math.max(0, this.state.money - fine);
+    if (fine > 0) {
+      this.state.money = Math.max(0, this.state.money - fine);
+      this.addTransaction(-fine, 'Multa da delegacia', 'wallet');
+    }
     this.state.wanted = 0;
 
     const police = this.city.police;
@@ -1328,6 +1945,8 @@ export class Game {
     let factor = 1;
     if (low < 15) factor = 0.82;
     if (this.state.needs.sleep < 10) factor *= 0.88;
+    if (this.state.needs.energy < 10) factor *= 0.84;
+    if (hasTrait(this.state, 'atletico')) factor *= 1.08;
     this.player.speedFactor = factor;
 
     if (this.driving) {
@@ -1517,16 +2136,19 @@ export class Game {
   }
 
   checkNeeds() {
-    for (const key of ['hunger', 'thirst', 'sleep', 'hygiene']) {
+    const msgs = {
+      hunger: 'Você está com muita fome. Coma alguma coisa (inventário).',
+      thirst: 'Sua sede está alta. Beba água.',
+      sleep: 'Você está morrendo de sono. Vá para a cama.',
+      hygiene: 'Você precisa tomar um banho.',
+      fun: 'A vida anda sem graça. Faça algo divertido.',
+      social: 'Você precisa conversar com alguém.',
+      energy: 'Você está exausto. Descanse um pouco.',
+    };
+    for (const key of ['hunger', 'thirst', 'sleep', 'hygiene', 'fun', 'social', 'energy']) {
       const v = this.state.needs[key];
       if (v < 14 && !this.warned[key]) {
         this.warned[key] = true;
-        const msgs = {
-          hunger: 'Você está com muita fome. Coma alguma coisa.',
-          thirst: 'Sua sede está alta. Beba água.',
-          sleep: 'Você está morrendo de sono. Vá para a cama.',
-          hygiene: 'Você precisa tomar um banho.',
-        };
         this.ui.notify(msgs[key], 'bad');
       } else if (v > 32) {
         this.warned[key] = false;

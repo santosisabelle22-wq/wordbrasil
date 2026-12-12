@@ -122,6 +122,94 @@ export function buildCity(scene) {
     city.interactables.push({ kind, label, x, z, radius, ...extra });
   }
 
+  // ---------- decoração comprada e posicionada pelo jogador ----------
+  let decorRoot = null;
+  city.placedDecor = [];
+  city.addPlacedDecor = (kind, x, z, ry = 0) => {
+    if (!decorRoot) {
+      decorRoot = new THREE.Group();
+      decorRoot.name = 'placed-decor';
+      scene.add(decorRoot);
+    }
+    const g = new THREE.Group();
+    g.position.set(x, 0.07, z);
+    g.rotation.y = ry;
+
+    if (kind === 'planta') {
+      const potMat = new THREE.MeshStandardMaterial({ color: 0xa9603f, roughness: 0.85 });
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x3f7a3a, roughness: 0.95 });
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.36, 12), potMat);
+      pot.position.y = 0.18;
+      g.add(pot);
+      for (let i = 0; i < 5; i++) {
+        const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.24, 1), leafMat);
+        leaf.position.set(Math.cos(i * 1.3) * 0.08, 0.55 + i * 0.1, Math.sin(i * 1.3) * 0.08);
+        leaf.scale.set(1, 0.8, 1);
+        g.add(leaf);
+      }
+    } else if (kind === 'luminaria') {
+      const metal = new THREE.MeshStandardMaterial({ color: 0x2c3134, roughness: 0.45, metalness: 0.6 });
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.06, 14), metal);
+      base.position.y = 0.03;
+      g.add(base);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.55, 8), metal);
+      pole.position.y = 0.8;
+      g.add(pole);
+      const shade = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.16, 0.28, 0.3, 14, 1, true),
+        new THREE.MeshStandardMaterial({ color: 0xfff0cf, emissive: 0xffcf8a, emissiveIntensity: 1.1, roughness: 0.6, side: THREE.DoubleSide })
+      );
+      shade.position.y = 1.62;
+      g.add(shade);
+    } else if (kind === 'quadro') {
+      const wood = new THREE.MeshStandardMaterial({ color: 0x8b5c38, roughness: 0.7 });
+      const canvas = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.62, 0.46),
+        new THREE.MeshBasicMaterial({ color: 0x3f7a6a, side: THREE.DoubleSide })
+      );
+      canvas.position.set(0, 1.08, 0.02);
+      g.add(canvas);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.54, 0.05), wood);
+      frame.position.set(0, 1.08, 0);
+      g.add(frame);
+      for (const side of [-1, 1]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.4, 0.05), wood);
+        leg.position.set(side * 0.24, 0.7, side * 0.12);
+        leg.rotation.x = side * 0.16;
+        g.add(leg);
+      }
+    } else {
+      const clay = new THREE.MeshStandardMaterial({ color: 0xb86a45, roughness: 0.85 });
+      const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.48, 14), clay);
+      vase.position.y = 0.24;
+      g.add(vase);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.12, 12), clay);
+      neck.position.y = 0.52;
+      g.add(neck);
+    }
+
+    g.traverse((m) => {
+      if (m.isMesh) {
+        m.castShadow = true;
+        m.receiveShadow = true;
+      }
+    });
+    decorRoot.add(g);
+    city.placedDecor.push(g);
+    return g;
+  };
+  city.clearPlacedDecor = () => {
+    if (!decorRoot) return;
+    for (const g of city.placedDecor) {
+      decorRoot.remove(g);
+      g.traverse((m) => {
+        if (m.isMesh && m.geometry) m.geometry.dispose();
+      });
+    }
+    city.placedDecor.length = 0;
+  };
+
+
   // ---------- fachadas em cache ----------
   const facadeCache = new Map();
   function getFacade(color, cols, rows, balcony, lit) {
@@ -1306,6 +1394,12 @@ export function buildCity(scene) {
       saleTex,
       ownedTex,
       owned: false,
+      house: {
+        minX: x - 10.2,
+        maxX: x + 10.2,
+        minZ: houseZ - 5.6,
+        maxZ: houseZ + 5.6,
+      },
     };
 
     city.setMansionOwned = (owned) => {
