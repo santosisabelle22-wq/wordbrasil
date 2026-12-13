@@ -1512,6 +1512,7 @@ export class Game {
     );
     if (caught <= 0) return;
 
+    this.player.bloodKatana();
     this.state.fishCaught = (this.state.fishCaught || 0) + caught;
     const gain = caught * 8;
     this.state.needs.hunger = clamp(this.state.needs.hunger + gain, 0, 100);

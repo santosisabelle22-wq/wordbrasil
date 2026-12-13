@@ -1,10 +1,17 @@
 # WORDBRASIL
 
-Simulador de vida em mundo aberto inspirado no Brasil. Este repositório contém a **demo jogável (v0.12 · Texturas Realistas)**, feita para rodar direto no navegador com WebGL, com **gráficos realistas**, **criador de personagem**, **necessidades completas**, **economia com banco e contas**, **inventário**, **apartamento mobiliado**, uma **delegacia visitável**, **katana que só pesca peixes**, **ônibus da cidade** e um **carro pessoal dirigível**. As casas dos moradores ficam fechadas: **só o seu apartamento e a Mansão Aurora (depois de comprada) são acessíveis**.
+Simulador de vida em mundo aberto inspirado no Brasil. Este repositório contém a **demo jogável (v0.13 · Sangue na Pesca)**, feita para rodar direto no navegador com WebGL, com **gráficos realistas**, **criador de personagem**, **necessidades completas**, **economia com banco e contas**, **inventário**, **apartamento mobiliado**, uma **delegacia visitável**, **katana que só pesca peixes**, **ônibus da cidade** e um **carro pessoal dirigível**. As casas dos moradores ficam fechadas: **só o seu apartamento e a Mansão Aurora (depois de comprada) são acessíveis**.
 
 > **Jogue agora:** https://santosisabelle22-wq.github.io/wordbrasil/
 
 ---
+
+## Sangue ao abater peixes (v0.13)
+
+- **Sangue na água:** ao golpear peixes com a katana (`F`), um jato de gotas vermelhas espirra para cima e cai de volta no mar, enquanto manchas de sangue se espalham e se dissolvem na superfície.
+- **Lâmina manchada:** a katana fica temporariamente avermelhada depois de acertar e vai "secando" em poucos segundos.
+- **Só peixes:** NPCs e pessoas continuam intocados — a regra de que a katana serve apenas para pescar permanece.
+- **Leve:** efeitos simples (gotas em partículas + manchas que crescem e desaparecem) que se limpam sozinhos, sem custo perceptível de FPS.
 
 ## Texturas realistas (v0.12)
 

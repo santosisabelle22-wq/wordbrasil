@@ -4,6 +4,7 @@ import { moveWithCollision, clamp, angleLerp } from '../utils.js';
 import { createHuman } from './human.js';
 
 const SWING_TIME = 0.42;
+const BLOOD_COLOR = new THREE.Color(0x7a0d10);
 
 export class Player {
   constructor(scene, spawn, appearance = {}) {
@@ -51,6 +52,11 @@ export class Player {
     const edgeMat = new THREE.MeshStandardMaterial({
       color: 0xf7fbff, metalness: 0.7, roughness: 0.08,
     });
+    this.bladeMats = [
+      { mat: bladeMat, base: 0xdfe9f0 },
+      { mat: edgeMat, base: 0xf7fbff },
+    ];
+    this.katanaBlood = 0;
     const handleMat = new THREE.MeshStandardMaterial({ color: 0x1d2430, roughness: 0.75 });
     const wrapMat = new THREE.MeshStandardMaterial({ color: 0x8d2f2f, roughness: 0.8 });
     const guardMat = new THREE.MeshStandardMaterial({ color: 0x2f3540, metalness: 0.85, roughness: 0.3 });
@@ -105,6 +111,11 @@ export class Player {
     return true;
   }
 
+  // Deixa a lâmina manchada de sangue por alguns segundos após abater peixe.
+  bloodKatana() {
+    this.katanaBlood = 3.0;
+  }
+
   applySword(dt) {
     const h = this.human;
     const swinging = this.swordSwing > 0;
@@ -122,6 +133,15 @@ export class Player {
 
     this.swordWasSwinging = swinging;
     if (this.katana) this.katana.visible = !this.riding;
+
+    // sangue na lâmina: escurece para vermelho e vai secando/limpando
+    if (this.bladeMats) {
+      if (this.katanaBlood > 0) this.katanaBlood = Math.max(0, this.katanaBlood - dt);
+      const k = Math.min(1, this.katanaBlood / 3);
+      for (const b of this.bladeMats) {
+        b.mat.color.setHex(b.base).lerp(BLOOD_COLOR, k * 0.85);
+      }
+    }
   }
 
   jump() {
