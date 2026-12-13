@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { makeAABB } from '../utils.js';
-import { tileTexture, signTexture } from './textures.js';
+import { tileMaps, signTexture } from './textures.js';
 import { createHuman } from '../entities/human.js';
 
 // Interior da delegacia: recepção montada uma única vez bem abaixo da cidade
@@ -30,8 +30,14 @@ export function buildPoliceInterior(scene) {
   const metalMat = new THREE.MeshStandardMaterial({ color: 0x8b9297, roughness: 0.38, metalness: 0.75 });
   const darkMetal = new THREE.MeshStandardMaterial({ color: 0x2b3034, roughness: 0.5, metalness: 0.6 });
   const chairMat = new THREE.MeshStandardMaterial({ color: 0x2a3b52, roughness: 0.85 });
-  const floorMat = new THREE.MeshStandardMaterial({ map: tileTexture(), roughness: 0.32, envMapIntensity: 0.55 });
-  floorMat.map.repeat.set(4, 3);
+  const tileFloor = tileMaps();
+  tileFloor.map.repeat.set(4, 3);
+  tileFloor.normalMap.repeat.set(4, 3);
+  const floorMat = new THREE.MeshStandardMaterial({
+    map: tileFloor.map, normalMap: tileFloor.normalMap,
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    roughness: 0.32, envMapIntensity: 0.55,
+  });
   const screenMat = new THREE.MeshStandardMaterial({
     color: 0x0b1014, roughness: 0.15, metalness: 0.4,
     emissive: 0x123b5a, emissiveIntensity: 0.8,

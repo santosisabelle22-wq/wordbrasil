@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { makeAABB, rand, randInt, pick } from '../utils.js';
-import { woodTexture, tileTexture } from './textures.js';
+import { woodMaps, tileMaps } from './textures.js';
 
 // Interiores das casas: uma sala mobiliada montada uma vez e reposicionada
 // sob a casa visitada (bem abaixo do chão), então o jogador "entra" ao apertar E
@@ -43,12 +43,21 @@ export function buildInterior(scene) {
   const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf3f1ea, roughness: 0.5 });
   const screenMat = new THREE.MeshStandardMaterial({ color: 0x0b1014, roughness: 0.15, metalness: 0.4, emissive: 0x0a1c26, emissiveIntensity: 0.5 });
 
-  const texWoodFloor = woodTexture();
-  texWoodFloor.repeat.set(3, 3);
-  const texTileFloor = tileTexture();
-  texTileFloor.repeat.set(3, 3);
-  const floorWoodMat = new THREE.MeshStandardMaterial({ map: texWoodFloor, roughness: 0.55, envMapIntensity: 0.5 });
-  const floorTileMat = new THREE.MeshStandardMaterial({ map: texTileFloor, roughness: 0.35, envMapIntensity: 0.6 });
+  const nScale = (v) => new THREE.Vector2(v, v);
+  const woodFloor = woodMaps();
+  woodFloor.map.repeat.set(3, 3);
+  woodFloor.normalMap.repeat.set(3, 3);
+  const tileFloor = tileMaps();
+  tileFloor.map.repeat.set(3, 3);
+  tileFloor.normalMap.repeat.set(3, 3);
+  const floorWoodMat = new THREE.MeshStandardMaterial({
+    map: woodFloor.map, normalMap: woodFloor.normalMap, normalScale: nScale(0.6),
+    roughness: 0.55, envMapIntensity: 0.5,
+  });
+  const floorTileMat = new THREE.MeshStandardMaterial({
+    map: tileFloor.map, normalMap: tileFloor.normalMap, normalScale: nScale(0.45),
+    roughness: 0.35, envMapIntensity: 0.6,
+  });
   const rugMat = new THREE.MeshStandardMaterial({ color: 0x8c3b34, roughness: 1 });
   const sofaMat = new THREE.MeshStandardMaterial({ color: 0x2f5d7a, roughness: 0.95 });
   const bedMat = new THREE.MeshStandardMaterial({ color: 0xc7d3e6, roughness: 1 });

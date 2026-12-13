@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { CONFIG, blockCenter, BLOCK_TYPES } from '../config.js';
 import { makeAABB, rand, randInt, pick } from '../utils.js';
 import {
-  facadePair, asphaltTexture, sidewalkTexture, grassTexture, sandTexture,
-  concreteTexture, woodTexture, tileTexture, awningTexture, signTexture,
+  facadePair, asphaltMaps, sidewalkMaps, grassMaps, sandMaps,
+  concreteMaps, woodMaps, tileMaps, awningTexture, signTexture,
   flagTexture, posterTexture, waterTexture, foamTexture, surfaceBumpTexture,
 } from './textures.js';
 import { makeCar } from '../entities/traffic.js';
@@ -43,32 +43,50 @@ export function buildCity(scene) {
   };
 
   // ---------- materiais compartilhados ----------
-  const texAsphalt = asphaltTexture();
-  const texSidewalk = sidewalkTexture();
-  const texGrass = grassTexture();
-  const texSand = sandTexture();
-  const texConcrete = concreteTexture('#a7a196');
-  const texWood = woodTexture();
-  const texTile = tileTexture();
+  // Cada superfície recebe seu próprio mapa de cor + normal map, para que o
+  // relevo (asfalto, juntas, veios, folhas) fique coerente com o desenho.
+  const asphalt = asphaltMaps();
+  const sidewalk = sidewalkMaps();
+  const grass = grassMaps();
+  const sand = sandMaps();
+  const concrete = concreteMaps('#a7a196');
+  const wood = woodMaps();
+  const tile = tileMaps();
   const texBump = surfaceBumpTexture();
 
+  const nScale = (v) => new THREE.Vector2(v, v);
+
   const matSidewalk = new THREE.MeshStandardMaterial({
-    map: clone(texSidewalk, 12, 12),
-    bumpMap: clone(texBump, 12, 12), bumpScale: 0.018,
+    map: clone(sidewalk.map, 14, 14),
+    normalMap: clone(sidewalk.normalMap, 14, 14), normalScale: nScale(0.8),
     roughness: 0.95,
   });
   const matLot = new THREE.MeshStandardMaterial({
-    map: clone(texGrass, 9, 9),
-    bumpMap: clone(texBump, 9, 9), bumpScale: 0.03,
+    map: clone(grass.map, 10, 10),
+    normalMap: clone(grass.normalMap, 10, 10), normalScale: nScale(0.55),
+    roughness: 1,
+  });
+  // piso base bem grande: usa repetição alta para não ficar borrado
+  const matGround = new THREE.MeshStandardMaterial({
+    map: clone(grass.map, 70, 70),
+    normalMap: clone(grass.normalMap, 70, 70), normalScale: nScale(0.55),
     roughness: 1,
   });
   const matConcrete = new THREE.MeshStandardMaterial({
-    map: clone(texConcrete, 3, 3),
-    bumpMap: clone(texBump, 3, 3), bumpScale: 0.014,
+    map: clone(concrete.map, 3, 3),
+    normalMap: clone(concrete.normalMap, 3, 3), normalScale: nScale(0.7),
     roughness: 0.92,
   });
-  const matWood = new THREE.MeshStandardMaterial({ map: clone(texWood, 3, 3), roughness: 0.7 });
-  const matTile = new THREE.MeshStandardMaterial({ map: clone(texTile, 5, 5), roughness: 0.55 });
+  const matWood = new THREE.MeshStandardMaterial({
+    map: clone(wood.map, 3, 3),
+    normalMap: clone(wood.normalMap, 3, 3), normalScale: nScale(0.65),
+    roughness: 0.7,
+  });
+  const matTile = new THREE.MeshStandardMaterial({
+    map: clone(tile.map, 5, 5),
+    normalMap: clone(tile.normalMap, 5, 5), normalScale: nScale(0.5),
+    roughness: 0.55,
+  });
   const matGlass = new THREE.MeshStandardMaterial({
     color: 0x24444f, roughness: 0.12, metalness: 0.55,
     emissive: 0x0b1a20, emissiveIntensity: 0.4,
@@ -77,8 +95,8 @@ export function buildCity(scene) {
   const matWhite = new THREE.MeshStandardMaterial({ color: 0xf2eee6, roughness: 0.6 });
   const matSkin = new THREE.MeshStandardMaterial({ color: 0xb07d55, roughness: 0.8 });
   const matCurb = new THREE.MeshStandardMaterial({
-    map: clone(texConcrete, 10, 1), color: 0xd9d4c8,
-    bumpMap: clone(texBump, 10, 1), bumpScale: 0.02,
+    map: clone(concrete.map, 10, 1), color: 0xd9d4c8,
+    normalMap: clone(concrete.normalMap, 10, 1), normalScale: nScale(0.7),
     roughness: 0.9,
   });
   const matAC = new THREE.MeshStandardMaterial({ color: 0xdedbd2, roughness: 0.5, metalness: 0.2 });
@@ -234,7 +252,10 @@ export function buildCity(scene) {
   const roofMatCache = new Map();
   function getRoof(color) {
     if (roofMatCache.has(color)) return roofMatCache.get(color);
-    const mat = new THREE.MeshStandardMaterial({ map: clone(texConcrete, 2, 2), color, roughness: 0.95 });
+    const mat = new THREE.MeshStandardMaterial({
+      map: clone(concrete.map, 2, 2), normalMap: clone(concrete.normalMap, 2, 2),
+      normalScale: nScale(0.6), color, roughness: 0.95,
+    });
     roofMatCache.set(color, mat);
     return mat;
   }
@@ -461,10 +482,13 @@ export function buildCity(scene) {
 
   function bench(x, z, ry = 0) {
     const g = new THREE.Group();
-    const wood = new THREE.MeshStandardMaterial({ map: clone(texWood, 1, 1), roughness: 0.8 });
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.1, 0.5), wood);
+    const woodMat = new THREE.MeshStandardMaterial({
+      map: clone(wood.map, 1, 1), normalMap: clone(wood.normalMap, 1, 1),
+      normalScale: nScale(0.5), roughness: 0.8,
+    });
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.1, 0.5), woodMat);
     seat.position.y = 0.48;
-    const back = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.45, 0.08), wood);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.45, 0.08), woodMat);
     back.position.set(0, 0.78, -0.24);
     g.add(seat, back);
     for (const dx of [-0.8, 0.8]) {
@@ -540,7 +564,7 @@ export function buildCity(scene) {
   // =========================================================
   // CHÃO / RUAS / CALÇADAS
   // =========================================================
-  ground(700, 700, 0, 0, matLot, 0);
+  ground(700, 700, 0, 0, matGround, 0);
 
   const roadLines = [];
   for (let k = 0; k <= CONFIG.city.blocks; k++) {
@@ -549,13 +573,13 @@ export function buildCity(scene) {
 
   // ruas
   const roadMatH = new THREE.MeshStandardMaterial({
-    map: clone(texAsphalt, 26, 1.2),
-    bumpMap: clone(texBump, 26, 1.2), bumpScale: 0.022,
+    map: clone(asphalt.map, 40, 1.8),
+    normalMap: clone(asphalt.normalMap, 40, 1.8), normalScale: nScale(0.9),
     roughness: 0.96, metalness: 0.04, envMapIntensity: 0.4,
   });
   const roadMatV = new THREE.MeshStandardMaterial({
-    map: clone(texAsphalt, 1.2, 26),
-    bumpMap: clone(texBump, 1.2, 26), bumpScale: 0.022,
+    map: clone(asphalt.map, 1.8, 40),
+    normalMap: clone(asphalt.normalMap, 1.8, 40), normalScale: nScale(0.9),
     roughness: 0.96, metalness: 0.04, envMapIntensity: 0.4,
   });
   city.roadMats.push(roadMatH, roadMatV);
@@ -1058,12 +1082,18 @@ export function buildCity(scene) {
     const D = 12;
     const H = 6.4;
 
-    const stoneMat = new THREE.MeshStandardMaterial({ map: clone(texConcrete, 4, 2), color: 0xefe6d8, roughness: 0.84 });
+    const stoneMat = new THREE.MeshStandardMaterial({
+      map: clone(concrete.map, 4, 2), normalMap: clone(concrete.normalMap, 4, 2),
+      normalScale: nScale(0.6), color: 0xefe6d8, roughness: 0.84,
+    });
     const stoneDark = new THREE.MeshStandardMaterial({ color: 0x8b7e6c, roughness: 0.82 });
     const trimMat = new THREE.MeshStandardMaterial({ color: 0x2b2a26, roughness: 0.48, metalness: 0.5 });
     const wallMat = new THREE.MeshStandardMaterial({ color: 0xf3eee4, roughness: 0.82 });
     const warmWood = new THREE.MeshStandardMaterial({ color: 0x8b5c38, roughness: 0.55 });
-    const floorMat = new THREE.MeshStandardMaterial({ map: clone(texWood, 7, 4), roughness: 0.45 });
+    const floorMat = new THREE.MeshStandardMaterial({
+      map: clone(wood.map, 7, 4), normalMap: clone(wood.normalMap, 7, 4),
+      normalScale: nScale(0.55), roughness: 0.45,
+    });
     const glassMat = new THREE.MeshStandardMaterial({
       color: 0x9ec3cf, roughness: 0.06, metalness: 0.28,
       transparent: true, opacity: 0.42, emissive: 0xffd39a, emissiveIntensity: 0,
@@ -1713,8 +1743,8 @@ export function buildCity(scene) {
   // PRAIA (leste da cidade)
   // =========================================================
   ground(31, 400, 190, 0, new THREE.MeshStandardMaterial({
-    map: clone(texSand, 10, 40),
-    bumpMap: clone(texBump, 10, 40), bumpScale: 0.02,
+    map: clone(sand.map, 12, 48),
+    normalMap: clone(sand.normalMap, 12, 48), normalScale: nScale(0.6),
     roughness: 0.95,
   }), 0.035);
   const texWater = waterTexture();

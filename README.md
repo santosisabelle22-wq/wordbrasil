@@ -1,10 +1,18 @@
 # WORDBRASIL
 
-Simulador de vida em mundo aberto inspirado no Brasil. Este repositório contém a **demo jogável (v0.11 · Fundamentos)**, feita para rodar direto no navegador com WebGL, com **gráficos realistas**, **criador de personagem**, **necessidades completas**, **economia com banco e contas**, **inventário**, **apartamento mobiliado**, uma **delegacia visitável**, **katana que só pesca peixes**, **ônibus da cidade** e um **carro pessoal dirigível**. As casas dos moradores ficam fechadas: **só o seu apartamento e a Mansão Aurora (depois de comprada) são acessíveis**.
+Simulador de vida em mundo aberto inspirado no Brasil. Este repositório contém a **demo jogável (v0.12 · Texturas Realistas)**, feita para rodar direto no navegador com WebGL, com **gráficos realistas**, **criador de personagem**, **necessidades completas**, **economia com banco e contas**, **inventário**, **apartamento mobiliado**, uma **delegacia visitável**, **katana que só pesca peixes**, **ônibus da cidade** e um **carro pessoal dirigível**. As casas dos moradores ficam fechadas: **só o seu apartamento e a Mansão Aurora (depois de comprada) são acessíveis**.
 
 > **Jogue agora:** https://santosisabelle22-wq.github.io/wordbrasil/
 
 ---
+
+## Texturas realistas (v0.12)
+
+- **Mapas de normal de verdade:** cada superfície agora tem relevo próprio, gerado a partir do desenho da textura (não é mais o mesmo "bump" genérico em tudo). O asfalto mostra o agregado, a calçada mostra as juntas e o bisel das placas, a madeira mostra os veios, os azulejos mostram o rejunte e a grama mostra as folhas.
+- **Resolução maior e tiling denso:** chão, ruas, calçadas, areia, concreto, madeira e azulejo passaram para **512×512** com repetição mais fina, então a textura não "estoura" nem borra de perto.
+- **Padrões naturais:** grão fino, manchas de umidade/desgaste, rachaduras, pedrinhas de quartzo no asfalto, ondulações de vento na areia, nós e veios na madeira e esmalte nos azulejos — em vez do chuvisco uniforme de antes.
+- **Anisotropia 16 + mipmaps:** o piso fica nítido em ângulo rasgado (olhando a rua à frente) sem serrilhado.
+- **Custo controlado:** os mapas são gerados uma única vez durante a tela "preparando a cidade…" e reaproveitados; interiores e fachadas já em cache. Sem queda perceptível de FPS.
 
 ## Fundamentos: personagem, necessidades, banco e inventário (v0.11)
 
