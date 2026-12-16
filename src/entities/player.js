@@ -6,6 +6,12 @@ import { createHuman } from './human.js';
 const SWING_TIME = 0.42;
 const BLOOD_COLOR = new THREE.Color(0x7a0d10);
 
+// Zona do mar (Praia do Sol). A água visual fica em y ~0.012; a areia sobe até ~0.035.
+const WATER_X_START = 206;   // a partir daqui já é mar
+const WATER_X_DEEP = 300;    // além do limite do mundo (o clamp do jogo cuida)
+const WATER_SURFACE_Y = 0.02;
+const SWIM_FLOAT_Y = -0.55;  // posição do personagem relativa à superfície (corpo submerso)
+
 export class Player {
   constructor(scene, spawn, appearance = {}) {
     this.human = createHuman({
@@ -34,6 +40,9 @@ export class Player {
     this.speedFactor = 1;
     this.facing = 0;
     this.idleTime = 0;
+    this.swimming = false;
+    this.inWater = false;
+    this.swimPhase = 0;
 
     // katana: fica na mão direita e só é usada para pescar (nunca em pessoas)
     this.swordSwing = 0;
@@ -185,6 +194,11 @@ export class Player {
       return;
     }
 
+    // Detecta água: só na praia (fora de interiores o floorY do interior é bem abaixo).
+    const onStreetLevel = this.floorY > -1;
+    const waterZone = onStreetLevel && this.position.x > WATER_X_START && this.position.x < WATER_X_DEEP;
+    this.inWater = waterZone;
+
     const forward = new THREE.Vector3(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw));
     const right = new THREE.Vector3(-forward.z, 0, forward.x);
     const wish = new THREE.Vector3()
@@ -194,26 +208,49 @@ export class Player {
     const moving = wish.lengthSq() > 0.0001;
     if (moving) wish.normalize();
 
-    const baseSpeed = (controls.run ? CONFIG.player.run : CONFIG.player.walk) * this.speedFactor;
-    const targetX = wish.x * baseSpeed;
-    const targetZ = wish.z * baseSpeed;
-    const lambda = moving ? CONFIG.player.accel : CONFIG.player.friction;
-    const k = 1 - Math.exp(-lambda * dt);
-    this.velocity.x += (targetX - this.velocity.x) * k;
-    this.velocity.z += (targetZ - this.velocity.z) * k;
+    if (waterZone) {
+      // Nadar: movimento mais lento, flutuando na superfície.
+      const swimSpeed = (controls.run ? 2.6 : 1.7) * this.speedFactor;
+      const targetX = wish.x * swimSpeed;
+      const targetZ = wish.z * swimSpeed;
+      const lambda = moving ? 6 : 4;
+      const k = 1 - Math.exp(-lambda * dt);
+      this.velocity.x += (targetX - this.velocity.x) * k;
+      this.velocity.z += (targetZ - this.velocity.z) * k;
+      if (Math.abs(this.velocity.x) < 0.01) this.velocity.x = 0;
+      if (Math.abs(this.velocity.z) < 0.01) this.velocity.z = 0;
 
-    if (Math.abs(this.velocity.x) < 0.01) this.velocity.x = 0;
-    if (Math.abs(this.velocity.z) < 0.01) this.velocity.z = 0;
+      moveWithCollision(this.position, this.velocity.x * dt, this.velocity.z * dt, colliders, this.radius, this.height);
 
-    moveWithCollision(this.position, this.velocity.x * dt, this.velocity.z * dt, colliders, this.radius, this.height);
-
-    // gravidade / pulo (piso dinâmico: rua ou interior)
-    this.vy -= CONFIG.player.gravity * dt;
-    this.position.y += this.vy * dt;
-    if (this.position.y <= this.floorY) {
-      this.position.y = this.floorY;
+      // flutuação suave até a altura de nado
+      const targetY = WATER_SURFACE_Y + SWIM_FLOAT_Y;
+      this.position.y += (targetY - this.position.y) * Math.min(1, dt * 3.5);
       this.vy = 0;
-      this.onGround = true;
+      this.onGround = false;
+      this.swimming = true;
+    } else {
+      const baseSpeed = (controls.run ? CONFIG.player.run : CONFIG.player.walk) * this.speedFactor;
+      const targetX = wish.x * baseSpeed;
+      const targetZ = wish.z * baseSpeed;
+      const lambda = moving ? CONFIG.player.accel : CONFIG.player.friction;
+      const k = 1 - Math.exp(-lambda * dt);
+      this.velocity.x += (targetX - this.velocity.x) * k;
+      this.velocity.z += (targetZ - this.velocity.z) * k;
+
+      if (Math.abs(this.velocity.x) < 0.01) this.velocity.x = 0;
+      if (Math.abs(this.velocity.z) < 0.01) this.velocity.z = 0;
+
+      moveWithCollision(this.position, this.velocity.x * dt, this.velocity.z * dt, colliders, this.radius, this.height);
+
+      // gravidade / pulo (piso dinâmico: rua ou interior)
+      this.vy -= CONFIG.player.gravity * dt;
+      this.position.y += this.vy * dt;
+      if (this.position.y <= this.floorY) {
+        this.position.y = this.floorY;
+        this.vy = 0;
+        this.onGround = true;
+      }
+      this.swimming = false;
     }
 
     // orientação
@@ -242,6 +279,47 @@ export class Player {
       h.torso.rotation.x = 0.16;
       h.head.rotation.x = -0.05;
       return;
+    }
+
+    if (this.swimming) {
+      this.swimPhase += dt * (2.2 + speed * 1.8);
+      const stroke = Math.sin(this.swimPhase);
+      const kick = Math.sin(this.swimPhase * 1.6);
+      const moving = clamp(speed / 1.6, 0, 1);
+      const idle = 1 - moving;
+      // afunda o corpo para ficar parcialmente submerso (pés abaixo do chão)
+      const sink = 0.78;
+      h.torso.rotation.x = 0.55 + moving * 0.25;
+      h.torso.position.y = 1.18 - sink;
+      h.head.position.y = 1.62 - sink;
+      h.head.rotation.x = -0.45 - moving * 0.15;
+      if (h.neck) h.neck.position.y = 1.44 - sink;
+      if (h.hips) h.hips.position.y = 0.92 - sink;
+      h.legs[0].position.y = 0.92 - sink;
+      h.legs[1].position.y = 0.92 - sink;
+      h.arms[0].position.y = 1.32 - sink;
+      h.arms[1].position.y = 1.32 - sink;
+      // braços alternando braçada
+      h.arms[0].rotation.x = -1.1 + stroke * 0.75 * (0.5 + moving * 0.5);
+      h.arms[1].rotation.x = -1.1 - stroke * 0.75 * (0.5 + moving * 0.5);
+      h.arms[0].rotation.z = 0.25 + idle * 0.15;
+      h.arms[1].rotation.z = -0.25 - idle * 0.15;
+      // pernas batendo
+      h.legs[0].rotation.x = 0.25 + kick * 0.35 * (0.4 + moving * 0.6);
+      h.legs[1].rotation.x = 0.25 - kick * 0.35 * (0.4 + moving * 0.6);
+      return;
+    }
+
+    // restaura posições caso tenha saído da água
+    if (h.head.position.y < 1.5) {
+      h.torso.position.y = 1.18;
+      h.head.position.y = 1.62;
+      if (h.neck) h.neck.position.y = 1.44;
+      if (h.hips) h.hips.position.y = 0.92;
+      h.legs[0].position.y = 0.92;
+      h.legs[1].position.y = 0.92;
+      h.arms[0].position.y = 1.32;
+      h.arms[1].position.y = 1.32;
     }
 
     if (!this.onGround) {

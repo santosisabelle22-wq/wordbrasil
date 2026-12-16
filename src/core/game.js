@@ -62,6 +62,7 @@ export class Game {
     this.hudTimer = 0;
     this.autosave = 0;
     this.lowWarn = {};
+    this.wasSwimming = false;
     this.keys = new Set();
     this.cameraYaw = Math.PI;
     this.cameraPitch = 0.26;
@@ -1564,7 +1565,7 @@ export class Game {
     const sideX = -Math.cos(h);
     const sideZ = Math.sin(h);
     this.player.teleport(
-      clamp(this.car.position.x + sideX * 1.9, this.city.bounds.minX, this.city.bounds.maxX),
+      clamp(this.car.position.x + sideX * 1.9, this.city.bounds.minX, 203),
       0.07,
       clamp(this.car.position.z + sideZ * 1.9, this.city.bounds.minZ, this.city.bounds.maxZ)
     );
@@ -1935,6 +1936,13 @@ export class Game {
       this.ui.notify(this.weather.active ? 'Nuvens carregadas: vai chover na cidade.' : 'O sol voltou a aparecer.', this.weather.active ? 'warn' : 'good');
     }
 
+    // aviso de nado (uma vez ao entrar na água)
+    const swimmingNow = !!this.player.swimming;
+    if (swimmingNow && !this.wasSwimming) {
+      this.ui.notify('Você entrou no mar. Use WASD para nadar e volte para a areia para sair.', 'good');
+    }
+    this.wasSwimming = swimmingNow;
+
     // controles
     const controls = {
       forward: (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) - (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0),
@@ -1952,7 +1960,7 @@ export class Game {
 
     if (this.driving) {
       this.car.update(dt, controls, this.city.colliders);
-      this.car.position.x = clamp(this.car.position.x, this.city.bounds.minX, this.city.bounds.maxX);
+      this.car.position.x = clamp(this.car.position.x, this.city.bounds.minX, Math.min(this.city.bounds.maxX, 203));
       this.car.position.z = clamp(this.car.position.z, this.city.bounds.minZ, this.city.bounds.maxZ);
       this.player.position.copy(this.car.position);
       this.player.position.y = 0.12;
@@ -1960,6 +1968,8 @@ export class Game {
       this.player.group.rotation.y = this.car.heading;
     } else if (this.riding) {
       this.bike.update(dt, controls, this.city.colliders);
+      this.bike.position.x = clamp(this.bike.position.x, this.city.bounds.minX, Math.min(this.city.bounds.maxX, 203));
+      this.bike.position.z = clamp(this.bike.position.z, this.city.bounds.minZ, this.city.bounds.maxZ);
       this.player.position.copy(this.bike.position);
       this.player.position.y = 0.12;
       this.player.group.rotation.y = this.bike.heading;

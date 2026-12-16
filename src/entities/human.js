@@ -291,6 +291,8 @@ export function createHuman(opts = {}) {
     group,
     torso,
     head,
+    neck,
+    hips,
     hairMesh,
     arms,
     legs,

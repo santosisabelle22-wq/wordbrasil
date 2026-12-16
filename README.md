@@ -1,10 +1,17 @@
 # WORDBRASIL
 
-Simulador de vida em mundo aberto inspirado no Brasil. Este repositório contém a **demo jogável (v0.13 · Sangue na Pesca)**, feita para rodar direto no navegador com WebGL, com **gráficos realistas**, **criador de personagem**, **necessidades completas**, **economia com banco e contas**, **inventário**, **apartamento mobiliado**, uma **delegacia visitável**, **katana que só pesca peixes**, **ônibus da cidade** e um **carro pessoal dirigível**. As casas dos moradores ficam fechadas: **só o seu apartamento e a Mansão Aurora (depois de comprada) são acessíveis**.
+Simulador de vida em mundo aberto inspirado no Brasil. Este repositório contém a **demo jogável (v0.14 · Natação)**, feita para rodar direto no navegador com WebGL, com **gráficos realistas**, **criador de personagem**, **necessidades completas**, **economia com banco e contas**, **inventário**, **apartamento mobiliado**, uma **delegacia visitável**, **katana que só pesca peixes**, **ônibus da cidade** e um **carro pessoal dirigível**. As casas dos moradores ficam fechadas: **só o seu apartamento e a Mansão Aurora (depois de comprada) são acessíveis**.
 
 > **Jogue agora:** https://santosisabelle22-wq.github.io/wordbrasil/
 
 ---
+
+## Natação no mar (v0.14)
+
+- **Nadar na Praia do Sol:** entre no mar (lado leste da praia) e o personagem passa a nadar automaticamente, com animação de braçada e flutuação na água.
+- **Controles:** use `WASD` para nadar (Shift para nadar mais rápido) e volte para a areia para sair da água.
+- **Limites naturais:** o nado é limitado à faixa segura do mar; bicicleta e carro continuam na terra.
+- **Água mais realista:** o mar ficou levemente transparente para dar profundidade.
 
 ## Sangue ao abater peixes (v0.13)
 

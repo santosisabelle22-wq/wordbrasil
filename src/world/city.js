@@ -39,7 +39,7 @@ export function buildCity(scene) {
     bikeSpawn: { x: 3.4, z: 16.9, rot: 1.35 },
     carSpawn: { x: 18, z: 27.1, rot: Math.PI / 2 },
     apartment: { minX: -6, maxX: 6, minZ: 6, maxZ: 14, doorX: 0, doorZ: 14 },
-    bounds: { minX: -178, maxX: 203, minZ: -178, maxZ: 178 },
+    bounds: { minX: -178, maxX: 260, minZ: -178, maxZ: 178 },
   };
 
   // ---------- materiais compartilhados ----------
@@ -564,7 +564,15 @@ export function buildCity(scene) {
   // =========================================================
   // CHÃO / RUAS / CALÇADAS
   // =========================================================
-  ground(700, 700, 0, 0, matGround, 0);
+  // Chão da terra firme vai até a beira da praia; o mar tem um leito próprio
+  // mais baixo para permitir nadar (o personagem afunda visualmente na água).
+  ground(555, 700, -72.5, 0, matGround, 0);
+  // leito do mar (embaixo da água)
+  ground(340, 500, 375, 0, new THREE.MeshStandardMaterial({
+    map: clone(sand.map, 18, 40),
+    normalMap: clone(sand.normalMap, 18, 40), normalScale: nScale(0.4),
+    color: 0x7a8a72, roughness: 1,
+  }), -3.5);
 
   const roadLines = [];
   for (let k = 0; k <= CONFIG.city.blocks; k++) {
@@ -1750,8 +1758,9 @@ export function buildCity(scene) {
   const texWater = waterTexture();
   const waterBump = clone(texWater, 26, 40);
   const waterMat = new THREE.MeshStandardMaterial({
-    color: 0x1f5d78, roughness: 0.07, metalness: 0.12,
+    color: 0x1f6a86, roughness: 0.06, metalness: 0.1,
     bumpMap: waterBump, bumpScale: 0.5, envMapIntensity: 1.6,
+    transparent: true, opacity: 0.82,
   });
   const ocean = ground(330, 500, 370, 0, waterMat, 0.012);
   city.waterMesh = ocean;
