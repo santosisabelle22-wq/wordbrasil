@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { formatClock, money as fmtMoney } from '../utils.js';
-import { BUS_FARE } from '../systems/transit.js';
+import { BUS_FARE, CABLE_FARE } from '../systems/transit.js';
 import { createHuman } from '../entities/human.js';
 import {
   APPEARANCE, TRAITS, CATEGORY_LABELS, itemDef,
@@ -19,6 +19,7 @@ const MAP_ICONS = {
   square: '⛲',
   police: '🚓',
   'bus-icon': '🚌',
+  'cable-icon': '🚡',
 };
 
 const WEEKDAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
@@ -76,6 +77,12 @@ export class UI {
     this.busBank = this.$('bus-bank');
     this.busSub = this.$('bus-sub');
 
+    this.cableEl = this.$('cable');
+    this.cableStopsEl = this.$('cable-stops');
+    this.cableMoney = this.$('cable-money');
+    this.cableBank = this.$('cable-bank');
+    this.cableSub = this.$('cable-sub');
+
     this.pauseEl = this.$('pause');
     this.pauseSub = this.$('pause-sub');
     this.helpEl = this.$('help');
@@ -99,6 +106,9 @@ export class UI {
     this.busOpen = false;
     this.busCallback = null;
     this.busCurrentId = null;
+    this.cableOpen = false;
+    this.cableCallback = null;
+    this.cableCurrentId = null;
     this.lastMap = 0;
 
     this.phoneOpen = false;
@@ -354,6 +364,53 @@ export class UI {
     this.busCallback = null;
     this.busCurrentId = null;
     this.busEl.classList.add('hidden');
+  }
+
+  // ---------- bondinho ----------
+  openCable(stops, wallet, currentId, onTravel, bank = 0) {
+    this.cableOpen = true;
+    this.cableCallback = onTravel;
+    this.cableCurrentId = currentId;
+    this.cableStopsEl.innerHTML = '';
+
+    stops.forEach((stop, idx) => {
+      const here = stop.id === currentId;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'shop-item bus-item';
+      btn.dataset.index = idx;
+      btn.innerHTML = `
+        <span class="si-ico">${stop.icon}</span>
+        <span class="si-info"><b>${esc(stop.name)}</b><span>${here ? 'Você está aqui' : esc(stop.sub)}</span></span>
+        <span class="si-price">${here ? '—' : `R$ ${CABLE_FARE}`}</span>
+        <kbd>${idx + 1}</kbd>
+      `;
+      btn.addEventListener('click', () => this.cableCallback?.(idx));
+      this.cableStopsEl.appendChild(btn);
+    });
+
+    this.cableSub.textContent = `Tarifa única de R$ ${CABLE_FARE},00. O bondinho leva você até o destino e o tempo passa.`;
+    this.updateCableMoney(wallet, stops, bank);
+    this.cableEl.classList.remove('hidden');
+  }
+
+  updateCableMoney(wallet, stops, bank = 0) {
+    this.cableMoney.textContent = `R$ ${fmtMoney(wallet)}`;
+    if (this.cableBank) this.cableBank.textContent = `Banco: R$ ${fmtMoney(bank)}`;
+    [...this.cableStopsEl.children].forEach((btn, idx) => {
+      const stop = stops?.[idx];
+      if (!stop) return;
+      const here = stop.id === this.cableCurrentId;
+      btn.classList.toggle('here', here);
+      btn.classList.toggle('disabled', here || wallet < CABLE_FARE);
+    });
+  }
+
+  closeCable() {
+    this.cableOpen = false;
+    this.cableCallback = null;
+    this.cableCurrentId = null;
+    this.cableEl.classList.add('hidden');
   }
 
   // ---------- criação de personagem ----------

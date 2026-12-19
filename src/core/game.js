@@ -10,7 +10,7 @@ import { buildInterior } from '../world/interior.js';
 import { buildJail } from '../world/jail.js';
 import { buildPoliceInterior } from '../world/policeInterior.js';
 import { buildFish } from '../world/fish.js';
-import { BUS_STOPS, BUS_FARE, findBusStop } from '../systems/transit.js';
+import { BUS_STOPS, BUS_FARE, findBusStop, CABLE_STATIONS, CABLE_FARE, findCableStation } from '../systems/transit.js';
 import { Player } from '../entities/player.js';
 import { NPC } from '../entities/npc.js';
 import { Traffic } from '../entities/traffic.js';
@@ -85,6 +85,7 @@ export class Game {
     this.policeT = 0;
     this.katanaHitTimer = null;
     this.busStopId = null;
+    this.cableStationId = null;
     this.creatorFromPause = false;
     this.phoneTab = 'bank';
     this.shopKind = 'market';
@@ -337,6 +338,9 @@ export class Game {
       if (this.ui.busOpen && /^Digit[1-9]$/.test(e.code)) {
         this.travelBus(Number(e.code.slice(5)) - 1);
       }
+      if (this.ui.cableOpen && /^Digit[1-9]$/.test(e.code)) {
+        this.travelCable(Number(e.code.slice(5)) - 1);
+      }
       if (e.code === 'KeyH' && !e.repeat && !this.running) this.ui.showHelp();
     });
 
@@ -397,7 +401,7 @@ export class Game {
 
   get blockingUI() {
     return !!(this.ui && (
-      this.ui.dialogueOpen || this.ui.shopOpen || this.ui.busOpen || this.ui.pauseOpen
+      this.ui.dialogueOpen || this.ui.shopOpen || this.ui.busOpen || this.ui.cableOpen || this.ui.pauseOpen
       || this.ui.helpOpen || this.ui.phoneOpen || this.ui.creatorOpen
     ));
   }
@@ -435,6 +439,10 @@ export class Game {
     }
     if (this.ui.busOpen) {
       this.closeBus();
+      return;
+    }
+    if (this.ui.cableOpen) {
+      this.closeCable();
       return;
     }
     if (this.ui.dialogueOpen) {
@@ -530,6 +538,74 @@ export class Game {
     this.cameraPitch = 0.24;
     this.advance(hours);
     this.busStopId = null;
+
+    this.syncHud(true);
+    this.save();
+    this.ui.notify(`Você chegou em ${dest.name} (${hours.toFixed(1)}h de viagem).`, 'good');
+    await wait(250);
+    this.ui.fade(false);
+    this.cutscene = false;
+    this.lastPrompt = null;
+    this.requestLock();
+  }
+
+  // ---------- bondinho (praia / Pão de Açúcar / mansão) ----------
+  openCable(stationId) {
+    this.ui.setPrompt(null);
+    this.lastPrompt = null;
+    this.keys.clear();
+    this.cableStationId = stationId;
+    this.ui.openCable(CABLE_STATIONS, this.state.money, stationId, (idx) => this.travelCable(idx), this.state.bank);
+    document.exitPointerLock?.();
+  }
+
+  closeCable() {
+    this.ui.closeCable();
+    this.cableStationId = null;
+    this.lastPrompt = null;
+    this.requestLock();
+  }
+
+  async travelCable(index) {
+    if (!this.ui || !this.ui.cableOpen || this.cutscene) return;
+    const dest = CABLE_STATIONS[index];
+    if (!dest) return;
+
+    const from = findCableStation(this.cableStationId);
+    if (from && from.id === dest.id) {
+      this.ui.notify('Você já está nesta estação do bondinho.', 'warn');
+      return;
+    }
+    if (this.state.money < CABLE_FARE) {
+      this.ui.notify(`A tarifa é R$ ${CABLE_FARE},00. Dinheiro insuficiente.`, 'warn');
+      return;
+    }
+
+    const distance = from ? Math.hypot(dest.x - from.x, dest.z - from.z) : 0;
+    const hours = 0.18 + Math.min(0.7, distance / 600);
+
+    this.spendMoney(CABLE_FARE, `Passagem de bondinho → ${dest.name}`);
+    this.ui.closeCable();
+    this.ui.fade(true);
+    this.cutscene = true;
+    this.keys.clear();
+    this.focus = null;
+    this.lastPrompt = null;
+    this.ui.setPrompt(null);
+    this.ui.notify('Você embarcou no bondinho. Aproveite a vista!', '');
+    this.syncHud(true);
+
+    await wait(650);
+
+    // desembarque em local seguro (fora da água e dos corrimãos do mirante)
+    this.player.floorY = 0.07;
+    this.player.teleport(dest.arrivalX, 0.07, dest.arrivalZ);
+    this.player.facing = dest.facing;
+    this.player.group.rotation.y = dest.facing;
+    this.cameraYaw = dest.cameraYaw;
+    this.cameraPitch = 0.24;
+    this.advance(hours);
+    this.cableStationId = null;
 
     this.syncHud(true);
     this.save();
@@ -1477,6 +1553,7 @@ export class Game {
       case 'tv': this.watchTv(); break;
       case 'shop': this.openShop(); break;
       case 'bus': this.openBus(item.stopId); break;
+      case 'cable': this.openCable(item.stationId); break;
       case 'job': this.startJob(item.jobId); break;
       case 'restaurant': this.buyMeal(); break;
       case 'cinema': this.watchMovie(); break;

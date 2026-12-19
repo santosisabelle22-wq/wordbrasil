@@ -7,7 +7,7 @@ import {
   flagTexture, posterTexture, waterTexture, foamTexture, surfaceBumpTexture,
 } from './textures.js';
 import { makeCar } from '../entities/traffic.js';
-import { BUS_STOPS } from '../systems/transit.js';
+import { BUS_STOPS, CABLE_STATIONS } from '../systems/transit.js';
 
 const PALETTE = ['#d9c7ad', '#cdbaa2', '#e2d3bd', '#bda88f', '#d6c2a8', '#c8b49b', '#e6dac6', '#c3ae95'];
 const HOUSE_COLORS = ['#efdcb9', '#e6c8a8', '#d9c8a4', '#e8d2c0', '#cbd6bb', '#e4cfae', '#dcc3a9'];
@@ -548,6 +548,57 @@ export function buildCity(scene) {
     // ponto funcional: abre o painel de destinos da linha circular
     addInteractable('bus', `Ponto de ônibus · ${stop.name}`, x, z + 1.4, 3.0, { stopId: stop.id });
     city.mapBlocks.push({ x, z, type: 'bus-icon' });
+  }
+
+  function cableStation(stop) {
+    const { x, z } = stop;
+    const g = new THREE.Group();
+    const metal = new THREE.MeshStandardMaterial({ color: 0x5a646a, roughness: 0.45, metalness: 0.6 });
+    const accent = new THREE.MeshStandardMaterial({ color: 0xc44b3d, roughness: 0.6 });
+
+    for (const dx of [-1.6, 1.6]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.2, 0.14), metal);
+      post.position.set(dx, 1.6, 0);
+      g.add(post);
+    }
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.16, 2.2), accent);
+    roof.position.set(0, 3.2, 0);
+    g.add(roof);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.18, 2.4), new THREE.MeshStandardMaterial({ color: 0xbdb6a8, roughness: 0.85 }));
+    base.position.set(0, 0.09, 0);
+    g.add(base);
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 1.6), matGlass);
+    panel.position.set(0, 1.6, -0.9);
+    g.add(panel);
+    // cabine decorativa parada na estação
+    const cabin = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.1, 1.1), new THREE.MeshStandardMaterial({ color: 0xf0f3f5, roughness: 0.35, metalness: 0.15 }));
+    body.position.y = 2.0;
+    cabin.add(body);
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.7, 1.15), new THREE.MeshStandardMaterial({ color: 0x8fc7df, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.7 }));
+    glass.position.y = 2.05;
+    cabin.add(glass);
+    const hook = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.8, 6), metal);
+    hook.position.y = 2.9;
+    cabin.add(hook);
+    g.add(cabin);
+
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.4, 0.6),
+      new THREE.MeshBasicMaterial({ map: signTexture('BONDINHO', { bg: '#8a2e25', fg: '#fff3d6' }), toneMapped: false })
+    );
+    sign.position.set(0, 3.55, 0);
+    g.add(sign);
+
+    g.position.set(x, 0, z);
+    g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+    scene.add(g);
+
+    addCollider(x - 1.6, z, 0.25, 0.25, 0, 3.2);
+    addCollider(x + 1.6, z, 0.25, 0.25, 0, 3.2);
+
+    addInteractable('cable', `Bondinho · ${stop.name}`, x, z + 1.6, 3.2, { stationId: stop.id });
+    city.mapBlocks.push({ x, z, type: 'cable-icon' });
   }
 
   function streetSign(x, z, text, ry = 0) {
@@ -1850,7 +1901,7 @@ export function buildCity(scene) {
     const urcaFlat = new THREE.Mesh(new THREE.CylinderGeometry(18, 24, 4, 10), new THREE.MeshStandardMaterial({ color: 0x556a4d, roughness: 1 }));
     urcaFlat.position.y = 24;
     urca.add(urcaFlat);
-    urca.position.set(360, -2, -170);
+    urca.position.set(285, -2, -168);
     scene.add(urca);
 
     // Pão de Açúcar (maior, clássico formato de pão)
@@ -1880,34 +1931,34 @@ export function buildCity(scene) {
       bush.scale.y = 0.7;
       pao.add(bush);
     }
-    pao.position.set(430, -2, -210);
+    pao.position.set(330, -2, -210);
     scene.add(pao);
 
     // Estação no Morro da Urca + bondinho (teleférico)
     const station = new THREE.Mesh(new THREE.BoxGeometry(10, 4, 8), new THREE.MeshStandardMaterial({ color: 0xe8dcc8, roughness: 0.8 }));
-    station.position.set(360, 29, -170);
+    station.position.set(285, 25, -168);
     scene.add(station);
     const stationRoof = new THREE.Mesh(new THREE.BoxGeometry(11, 0.6, 9), new THREE.MeshStandardMaterial({ color: 0xb44a3c, roughness: 0.7 }));
-    stationRoof.position.set(360, 31.3, -170);
+    stationRoof.position.set(285, 27.3, -168);
     scene.add(stationRoof);
 
     const topStation = new THREE.Mesh(new THREE.BoxGeometry(8, 3.5, 7), new THREE.MeshStandardMaterial({ color: 0xe8dcc8, roughness: 0.8 }));
-    topStation.position.set(430, 92, -210);
+    topStation.position.set(330, 92, -210);
     scene.add(topStation);
     const topRoof = new THREE.Mesh(new THREE.BoxGeometry(9, 0.5, 8), new THREE.MeshStandardMaterial({ color: 0xb44a3c, roughness: 0.7 }));
-    topRoof.position.set(430, 94, -210);
+    topRoof.position.set(330, 94, -210);
     scene.add(topRoof);
 
     // Cabos do bondinho (Urca -> Pão de Açúcar)
-    const cableA = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 96, 6), cableMat);
-    cableA.position.set(395, 61, -190);
-    cableA.rotation.z = -0.82;
-    cableA.rotation.y = 0.52;
+    const cableA = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 86, 6), cableMat);
+    cableA.position.set(307.5, 59.5, -189);
+    cableA.rotation.z = -0.67;
+    cableA.rotation.y = 0.84;
     scene.add(cableA);
-    const cableB = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 96, 6), cableMat);
-    cableB.position.set(395, 59.5, -190);
-    cableB.rotation.z = -0.82;
-    cableB.rotation.y = 0.52;
+    const cableB = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 86, 6), cableMat);
+    cableB.position.set(307.5, 58, -189);
+    cableB.rotation.z = -0.67;
+    cableB.rotation.y = 0.84;
     scene.add(cableB);
 
     // Cabine do bondinho
@@ -1927,8 +1978,8 @@ export function buildCity(scene) {
     const arm = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.25, 0.8), cableMat);
     arm.position.y = 3.6;
     cabin.add(arm);
-    cabin.position.set(392, 61.5, -188);
-    cabin.rotation.y = 0.52;
+    cabin.position.set(304, 56.5, -186);
+    cabin.rotation.y = 0.84;
     scene.add(cabin);
 
     // Placa discreta
@@ -1948,6 +1999,72 @@ export function buildCity(scene) {
   // MOBILIÁRIO PERTO DE CASA
   // =========================================================
   for (const stop of BUS_STOPS) busStop(stop);
+
+  // ---------- bondinho (estações + plataforma no Pão de Açúcar) ----------
+  // Plataforma/mirante no Pão de Açúcar (sobre a água, acessível via bondinho)
+  const miranteMat = new THREE.MeshStandardMaterial({
+    map: clone(concrete.map, 4, 3),
+    normalMap: clone(concrete.normalMap, 4, 3), normalScale: nScale(0.6),
+    color: 0xcfc8b8, roughness: 0.9,
+  });
+  const mirante = new THREE.Mesh(new THREE.BoxGeometry(18, 1.2, 18), miranteMat);
+  mirante.position.set(248, -0.53, -150); // topo em ~0.07 (mesmo nível do chão)
+  mirante.receiveShadow = true;
+  mirante.castShadow = true;
+  scene.add(mirante);
+  const miranteRailMat = new THREE.MeshStandardMaterial({ color: 0x7a4a2e, roughness: 0.75 });
+  for (const [rx, rz, rw, rd] of [[248, -141.2, 18, 0.35], [248, -158.8, 18, 0.35], [239.2, -150, 0.35, 18], [256.8, -150, 0.35, 18]]) {
+    // deixa abertura no lado de embarque (sul)
+    if (rw > rd && rz < -158) continue;
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(rw, 1.0, rd), miranteRailMat);
+    rail.position.set(rx, 0.57, rz);
+    rail.castShadow = true;
+    rail.receiveShadow = true;
+    scene.add(rail);
+    addCollider(rx, rz, rw, rd, 0, 1.5);
+  }
+  // apoio da plataforma
+  const pillarMat = new THREE.MeshStandardMaterial({ color: 0x7d766c, roughness: 0.95 });
+  for (const dx of [-7, 7]) {
+    for (const dz of [-7, 7]) {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.2, 3.2, 8), pillarMat);
+      p.position.set(248 + dx, -2.2, -150 + dz);
+      p.receiveShadow = true;
+      scene.add(p);
+    }
+  }
+  // bandeira no mirante
+  const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 4.5, 8), matDarkMetal);
+  flagPole.position.set(242, 2.3, -145);
+  scene.add(flagPole);
+  const flagCloth = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.1), new THREE.MeshBasicMaterial({ map: flagTexture(), side: THREE.DoubleSide }));
+  flagCloth.position.set(242.9, 3.9, -145);
+  scene.add(flagCloth);
+
+  // estações
+  for (const stop of CABLE_STATIONS) cableStation(stop);
+
+  // cabos visuais entre estações (decorativos)
+  const cableLineMat = new THREE.MeshStandardMaterial({ color: 0x3a3f44, roughness: 0.4, metalness: 0.7 });
+  function cableLine(a, b, lift = 18) {
+    const ax = a.x, az = a.z, bx = b.x, bz = b.z;
+    const dx = bx - ax, dz = bz - az;
+    const len = Math.hypot(dx, dz);
+    const midY = Math.max(6, lift);
+    // cabo simples reto (duas linhas)
+    for (const off of [-0.18, 0.18]) {
+      const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, len, 6), cableLineMat);
+      cable.position.set((ax + bx) / 2, midY, (az + bz) / 2 + off);
+      cable.rotation.z = Math.PI / 2;
+      cable.rotation.y = -Math.atan2(dz, dx);
+      scene.add(cable);
+    }
+  }
+  const beachStation = CABLE_STATIONS.find(s => s.id === 'cable-beach');
+  const paoStation = CABLE_STATIONS.find(s => s.id === 'cable-pao');
+  const mansionStation = CABLE_STATIONS.find(s => s.id === 'cable-mansion');
+  if (beachStation && paoStation) cableLine(beachStation, { x: paoStation.x, z: paoStation.z }, 30);
+  if (paoStation && mansionStation) cableLine(paoStation, { x: mansionStation.x, z: mansionStation.z }, 36);
   trashCan(6.6, 16.8);
   hydrant(-3.2, 16.7);
   tree(-13, 16.5, 1.0);

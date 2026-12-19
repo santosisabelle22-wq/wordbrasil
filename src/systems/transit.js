@@ -117,3 +117,49 @@ export const BUS_STOPS = [
 export function findBusStop(id) {
   return BUS_STOPS.find((stop) => stop.id === id) || null;
 }
+
+// Bondinho (teleférico turístico): liga a praia, o Pão de Açúcar e a mansão.
+export const CABLE_FARE = 6;
+
+export const CABLE_STATIONS = [
+  {
+    id: 'cable-beach',
+    name: 'Praia do Sol',
+    sub: 'Embarque na orla da praia',
+    icon: '🏖️',
+    x: 179,
+    z: -18,
+    arrivalX: 176.5,
+    arrivalZ: -16,
+    facing: -Math.PI / 2,
+    cameraYaw: Math.PI / 2,
+  },
+  {
+    id: 'cable-pao',
+    name: 'Pão de Açúcar',
+    sub: 'Mirante no Morro da Urca',
+    icon: '🚡',
+    x: 248,
+    z: -150,
+    arrivalX: 245.5,
+    arrivalZ: -148,
+    facing: -Math.PI / 2,
+    cameraYaw: Math.PI / 2,
+  },
+  {
+    id: 'cable-mansion',
+    name: 'Mansão Aurora',
+    sub: 'Portão da sua mansão',
+    icon: '🏡',
+    x: 18,
+    z: -66,
+    arrivalX: 18,
+    arrivalZ: -63,
+    facing: 0,
+    cameraYaw: Math.PI,
+  },
+];
+
+export function findCableStation(id) {
+  return CABLE_STATIONS.find((s) => s.id === id) || null;
+}
