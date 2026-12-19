@@ -1827,6 +1827,124 @@ export function buildCity(scene) {
   scene.add(cristo);
 
   // =========================================================
+  // PÃO DE AÇÚCAR (ponto turístico ao fundo, na orla)
+  // =========================================================
+  {
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x6f7a72, roughness: 0.98, metalness: 0.02 });
+    const rockDark = new THREE.MeshStandardMaterial({ color: 0x55615a, roughness: 1, metalness: 0.01 });
+    const rockLight = new THREE.MeshStandardMaterial({ color: 0x8a948b, roughness: 0.96, metalness: 0.02 });
+    const cableMat = new THREE.MeshStandardMaterial({ color: 0x2f3438, roughness: 0.45, metalness: 0.6 });
+    const cabinMat = new THREE.MeshStandardMaterial({ color: 0xdfe6ea, roughness: 0.35, metalness: 0.2 });
+    const cabinGlass = new THREE.MeshStandardMaterial({ color: 0x7fb6d4, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.75 });
+
+    // Morro da Urca (menor, à frente)
+    const urca = new THREE.Group();
+    const urcaBase = new THREE.Mesh(new THREE.SphereGeometry(42, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), rockDark);
+    urcaBase.scale.set(1, 0.9, 1);
+    urca.add(urcaBase);
+    const urcaTop = new THREE.Mesh(new THREE.SphereGeometry(28, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), rockMat);
+    urcaTop.position.y = 10;
+    urcaTop.scale.set(1, 0.75, 1);
+    urca.add(urcaTop);
+    // topo achatado com vegetação
+    const urcaFlat = new THREE.Mesh(new THREE.CylinderGeometry(18, 24, 4, 10), new THREE.MeshStandardMaterial({ color: 0x556a4d, roughness: 1 }));
+    urcaFlat.position.y = 24;
+    urca.add(urcaFlat);
+    urca.position.set(360, -2, -170);
+    scene.add(urca);
+
+    // Pão de Açúcar (maior, clássico formato de pão)
+    const pao = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.SphereGeometry(55, 12, 9, 0, Math.PI * 2, 0, Math.PI / 2), rockDark);
+    base.scale.set(1.05, 0.85, 1);
+    pao.add(base);
+    const mid = new THREE.Mesh(new THREE.SphereGeometry(46, 12, 10, 0, Math.PI * 2, 0, Math.PI / 2), rockMat);
+    mid.position.y = 18;
+    mid.scale.set(0.98, 1.05, 0.98);
+    pao.add(mid);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(38, 12, 10, 0, Math.PI * 2, 0, Math.PI * 1.85), rockLight);
+    dome.position.y = 34;
+    dome.scale.set(0.95, 1.15, 0.95);
+    pao.add(dome);
+    // face rochosa mais clara
+    const face = new THREE.Mesh(new THREE.SphereGeometry(30, 10, 8, Math.PI * 0.1, Math.PI * 0.8, 0.2, Math.PI * 0.7), new THREE.MeshStandardMaterial({ color: 0x98a39a, roughness: 1 }));
+    face.position.set(-10, 28, 12);
+    face.scale.set(1, 1.3, 0.8);
+    pao.add(face);
+    // vegetação na base
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const r = 38 + Math.random() * 8;
+      const bush = new THREE.Mesh(new THREE.SphereGeometry(4.5 + Math.random() * 2.5, 7, 6), new THREE.MeshStandardMaterial({ color: i % 2 ? 0x3f6a45 : 0x2f5a3a, roughness: 1 }));
+      bush.position.set(Math.cos(a) * r, 2 + Math.random() * 2, Math.sin(a) * r);
+      bush.scale.y = 0.7;
+      pao.add(bush);
+    }
+    pao.position.set(430, -2, -210);
+    scene.add(pao);
+
+    // Estação no Morro da Urca + bondinho (teleférico)
+    const station = new THREE.Mesh(new THREE.BoxGeometry(10, 4, 8), new THREE.MeshStandardMaterial({ color: 0xe8dcc8, roughness: 0.8 }));
+    station.position.set(360, 29, -170);
+    scene.add(station);
+    const stationRoof = new THREE.Mesh(new THREE.BoxGeometry(11, 0.6, 9), new THREE.MeshStandardMaterial({ color: 0xb44a3c, roughness: 0.7 }));
+    stationRoof.position.set(360, 31.3, -170);
+    scene.add(stationRoof);
+
+    const topStation = new THREE.Mesh(new THREE.BoxGeometry(8, 3.5, 7), new THREE.MeshStandardMaterial({ color: 0xe8dcc8, roughness: 0.8 }));
+    topStation.position.set(430, 92, -210);
+    scene.add(topStation);
+    const topRoof = new THREE.Mesh(new THREE.BoxGeometry(9, 0.5, 8), new THREE.MeshStandardMaterial({ color: 0xb44a3c, roughness: 0.7 }));
+    topRoof.position.set(430, 94, -210);
+    scene.add(topRoof);
+
+    // Cabos do bondinho (Urca -> Pão de Açúcar)
+    const cableA = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 96, 6), cableMat);
+    cableA.position.set(395, 61, -190);
+    cableA.rotation.z = -0.82;
+    cableA.rotation.y = 0.52;
+    scene.add(cableA);
+    const cableB = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 96, 6), cableMat);
+    cableB.position.set(395, 59.5, -190);
+    cableB.rotation.z = -0.82;
+    cableB.rotation.y = 0.52;
+    scene.add(cableB);
+
+    // Cabine do bondinho
+    const cabin = new THREE.Group();
+    const cabinBody = new THREE.Mesh(new THREE.BoxGeometry(5, 2.6, 3.2), cabinMat);
+    cabinBody.position.y = 0;
+    cabin.add(cabinBody);
+    const cabinWindow = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.4, 3.3), cabinGlass);
+    cabinWindow.position.y = 0.1;
+    cabin.add(cabinWindow);
+    const cabinRoof = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.35, 3.6), cableMat);
+    cabinRoof.position.y = 1.45;
+    cabin.add(cabinRoof);
+    const hanger = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 2.2, 6), cableMat);
+    hanger.position.y = 2.5;
+    cabin.add(hanger);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.25, 0.8), cableMat);
+    arm.position.y = 3.6;
+    cabin.add(arm);
+    cabin.position.set(392, 61.5, -188);
+    cabin.rotation.y = 0.52;
+    scene.add(cabin);
+
+    // Placa discreta
+    const paoSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(6, 1.4),
+      new THREE.MeshBasicMaterial({ map: signTexture('PÃO DE AÇÚCAR', { bg: '#355a63', fg: '#f4f0e6' }), toneMapped: false })
+    );
+    paoSign.position.set(332, 3.2, -150);
+    paoSign.rotation.y = -Math.PI / 2.6;
+    scene.add(paoSign);
+    const sPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.2, 6), matDarkMetal);
+    sPost.position.set(332, 1.6, -150);
+    scene.add(sPost);
+  }
+
+  // =========================================================
   // MOBILIÁRIO PERTO DE CASA
   // =========================================================
   for (const stop of BUS_STOPS) busStop(stop);
