@@ -2084,6 +2084,53 @@ export function buildCity(scene) {
   streetSign(-20.8, 20.8, 'AV. BRASIL', -Math.PI * 0.75);
   bench(13.6, 16.9, Math.PI);
 
+  // =========================================================
+  // ESCOLA MUNICIPAL (entrada + prédio)
+  // =========================================================
+  {
+    const sx = -120, sz = 100;
+    // prédio principal
+    box(26, 4.2, 16, sx, 2.1, sz, new THREE.MeshStandardMaterial({ color: 0xe7dcc8, roughness: 0.86 }), { collide: true });
+    // telhado
+    box(27, 0.5, 17, sx, 4.45, sz, new THREE.MeshStandardMaterial({ color: 0xb4553f, roughness: 0.75 }));
+    // faixa
+    box(26.2, 0.5, 0.2, sx, 3.2, sz + 8.1, new THREE.MeshStandardMaterial({ color: 0x2f6b5e, roughness: 0.7 }), { castShadow: false });
+    // porta
+    box(2.2, 2.6, 0.2, sx, 1.3, sz + 8.05, matWood, { collide: false });
+    // janelas
+    for (const dx of [-9, -5, -1, 3, 7, 11]) {
+      box(1.6, 1.2, 0.12, sx + dx - 1, 2.4, sz + 8.06, matGlass, { castShadow: false });
+      box(1.7, 0.08, 0.16, sx + dx - 1, 1.76, sz + 8.08, new THREE.MeshStandardMaterial({ color: 0xd8d2c6, roughness: 0.8 }), { castShadow: false });
+    }
+    // placa
+    const schoolSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(6.5, 1.2),
+      new THREE.MeshBasicMaterial({ map: signTexture('ESCOLA MUNICIPAL WORDBRASIL', { bg: '#2f6b5e', fg: '#fff7df', font: 'bold 30px Arial' }), toneMapped: false })
+    );
+    schoolSign.position.set(sx, 5.2, sz + 8.6);
+    scene.add(schoolSign);
+    // pátio externo (frente)
+    ground(20, 10, sx, sz + 13.5, matConcrete, 0.085);
+    // mastro/bandeira
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 5.5, 8), matDarkMetal);
+    pole.position.set(sx + 10.5, 2.75, sz + 10);
+    scene.add(pole);
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.1), new THREE.MeshBasicMaterial({ map: flagTexture(), side: THREE.DoubleSide }));
+    flag.position.set(sx + 11.4, 4.8, sz + 10);
+    scene.add(flag);
+    // caminho
+    ground(2.6, 6, sx, sz + 10.5, matConcrete, 0.086);
+    // árvores e bancos
+    tree(sx - 10, sz + 12.5, 0.9);
+    tree(sx + 12, sz + 14.5, 0.85);
+    bench(sx - 6, sz + 14.5, 0);
+    bench(sx + 6, sz + 14.5, 0);
+    trashCan(sx + 2.5, sz + 12.5);
+
+    addInteractable('schoolEntrance', 'Entrar na Escola Municipal', sx, sz + 9.2, 2.4);
+    city.mapBlocks.push({ x: sx, z: sz, type: 'school' });
+  }
+
   // luzes de rua (poucas, com iluminação real)
   const lampSpots = [
     [20.5, 20.5], [-20.5, 20.5], [48, 20.5], [48, -20.5],

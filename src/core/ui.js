@@ -20,6 +20,7 @@ const MAP_ICONS = {
   police: '🚓',
   'bus-icon': '🚌',
   'cable-icon': '🚡',
+  'school': '🏫',
 };
 
 const WEEKDAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];

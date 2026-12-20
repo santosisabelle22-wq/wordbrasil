@@ -9,6 +9,7 @@ import { buildCity } from '../world/city.js';
 import { buildInterior } from '../world/interior.js';
 import { buildJail } from '../world/jail.js';
 import { buildPoliceInterior } from '../world/policeInterior.js';
+import { buildSchoolInterior } from '../world/schoolInterior.js';
 import { buildFish } from '../world/fish.js';
 import { BUS_STOPS, BUS_FARE, findBusStop, CABLE_STATIONS, CABLE_FARE, findCableStation } from '../systems/transit.js';
 import { Player } from '../entities/player.js';
@@ -79,6 +80,7 @@ export class Game {
     this.inside = false;
     this.lastOutdoor = null;
     this.inPolice = false;
+    this.inSchool = false;
     this.jailed = false;
     this.jailRemaining = 0;
     this.arrestTimer = null;
@@ -86,6 +88,7 @@ export class Game {
     this.katanaHitTimer = null;
     this.busStopId = null;
     this.cableStationId = null;
+    this.schoolBells = { day: -1, bell9: false, bell10: false, end1130: false };
     this.creatorFromPause = false;
     this.phoneTab = 'bank';
     this.shopKind = 'market';
@@ -121,6 +124,7 @@ export class Game {
     this.interior = buildInterior(this.scene);
     this.jail = buildJail(this.scene);
     this.policeInterior = buildPoliceInterior(this.scene);
+    this.schoolInterior = buildSchoolInterior(this.scene);
     this.fish = buildFish(this.scene, this.city);
 
     this.player = new Player(this.scene, this.city.spawn);
@@ -283,7 +287,7 @@ export class Game {
   }
 
   isAtHome() {
-    if (!this.state || this.inside || this.inPolice || this.jailed) return false;
+    if (!this.state || this.inside || this.inPolice || this.inSchool || this.jailed) return false;
     const p = this.player?.position;
     if (!p) return false;
     const apt = this.city.apartment;
@@ -640,6 +644,7 @@ export class Game {
     this.warned = {};
     this.exitHouse(true);
     this.exitPolice(true);
+    this.exitSchool(true);
     this.resetJail();
     this.katanaHitTimer = null;
     if (this.fish) this.fish.reset();
@@ -694,7 +699,7 @@ export class Game {
 
   save() {
     if (!this.state) return;
-    const inside = (this.inside || this.inPolice || this.jailed) && this.lastOutdoor;
+    const inside = (this.inside || this.inPolice || this.inSchool || this.jailed) && this.lastOutdoor;
     let pos = inside ? this.lastOutdoor : this.player.position;
     let facing = inside ? this.lastOutdoor.facing : this.player.facing;
     if (!inside && this.driving && this.car) {
@@ -853,9 +858,11 @@ export class Game {
     if (!data || !data.state) return false;
     this.inside = false;
     this.inPolice = false;
+    this.inSchool = false;
     this.lastOutdoor = null;
     this.interior.close();
     this.policeInterior.close();
+    this.schoolInterior.close();
     this.jail.close();
     this.resetJail();
 
@@ -1031,6 +1038,8 @@ export class Game {
 
   advance(hours) {
     const st = this.state;
+    const prevTime = st.time;
+    const prevDay = st.day;
     st.time += hours;
     while (st.time >= 24) {
       st.time -= 24;
@@ -1059,6 +1068,38 @@ export class Game {
     }
 
     this.processFinances();
+    this.checkSchoolBells(prevTime, prevDay, st.time, st.day);
+  }
+
+  checkSchoolBells(prevTime, prevDay, newTime, newDay) {
+    if (!this.schoolBells) this.schoolBells = { day: -1, bell9: false, bell10: false, end1130: false };
+    if (this.schoolBells.day !== newDay) {
+      this.schoolBells.day = newDay;
+      this.schoolBells.bell9 = false;
+      this.schoolBells.bell10 = false;
+      this.schoolBells.end1130 = false;
+    }
+    // só dispara quando o tempo cruza o horário no mesmo dia
+    const crossed = (h) => {
+      if (prevDay === newDay) return prevTime < h && newTime >= h;
+      // atravessou meia-noite (raro aqui, mas seguro)
+      return newTime >= h;
+    };
+    if (!this.schoolBells.bell9 && crossed(9)) {
+      this.schoolBells.bell9 = true;
+      this.ringSchoolBell(false);
+      this.ui.notify('🔔 Recreio! O sino da Escola Municipal tocou (09:00).', 'good');
+    }
+    if (!this.schoolBells.bell10 && crossed(10)) {
+      this.schoolBells.bell10 = true;
+      this.ringSchoolBell(false);
+      this.ui.notify('🔔 Recreio! O sino da Escola Municipal tocou (10:00).', 'good');
+    }
+    if (!this.schoolBells.end1130 && crossed(11.5)) {
+      this.schoolBells.end1130 = true;
+      this.ringSchoolBell(false);
+      this.ui.notify('🔔 Fim das aulas! A Escola Municipal encerrou o turno (11:30).', 'good');
+    }
   }
 
   syncHud(force = false) {
@@ -1559,6 +1600,11 @@ export class Game {
       case 'shop': this.openShop(); break;
       case 'bus': this.openBus(item.stopId); break;
       case 'cable': this.openCable(item.stationId); break;
+      case 'schoolEntrance': this.enterSchool(); break;
+      case 'schoolExit': this.exitSchool(); break;
+      case 'freeFood': this.eatSchoolFood(); break;
+      case 'schoolBell': this.ringSchoolBell(true); break;
+      case 'schoolPatio': this.ui.notify('Pátio da escola: recreio às 09:00 e 10:00. Aulas terminam às 11:30.', 'good'); break;
       case 'job': this.startJob(item.jobId); break;
       case 'restaurant': this.buyMeal(); break;
       case 'cinema': this.watchMovie(); break;
@@ -1580,7 +1626,7 @@ export class Game {
   }
 
   swingKatana() {
-    if (!this.canPlay() || this.riding || this.driving || this.inside || this.inPolice || this.jailed) return;
+    if (!this.canPlay() || this.riding || this.driving || this.inside || this.inPolice || this.inSchool || this.jailed) return;
     if (!this.player.swingKatana()) return;
     this.katanaHitTimer = 0.16;
   }
@@ -1750,6 +1796,90 @@ export class Game {
     if (!silent) {
       this.ui.notify('Você saiu da delegacia.', '');
       this.save();
+    }
+  }
+
+  // ---------- escola ----------
+  enterSchool() {
+    if (this.inSchool || !this.schoolInterior) return;
+    this.lastOutdoor = {
+      x: this.player.position.x,
+      z: this.player.position.z,
+      facing: this.player.facing,
+      cameraYaw: this.cameraYaw,
+    };
+    this.schoolInterior.open(-120, 100);
+    this.inSchool = true;
+    this.player.floorY = this.schoolInterior.floorY;
+    this.player.teleport(this.schoolInterior.spawn.x, this.schoolInterior.floorY, this.schoolInterior.spawn.z);
+    this.player.facing = Math.PI;
+    this.player.group.rotation.y = Math.PI;
+    this.cameraYaw = Math.PI;
+    this.focus = null;
+    this.lastPrompt = null;
+    this.ui.setPrompt(null);
+    this.ui.notify('Você entrou na Escola Municipal. Salas 1-10, refeitório e pátio.', 'good');
+    this.save();
+  }
+
+  exitSchool(silent = false) {
+    if (this.schoolInterior) this.schoolInterior.close();
+    if (!this.inSchool) {
+      return;
+    }
+    const out = this.lastOutdoor || { x: -120, z: 112, facing: 0, cameraYaw: Math.PI };
+    this.inSchool = false;
+    this.lastOutdoor = null;
+    this.player.floorY = 0.07;
+    this.player.teleport(out.x, 0.07, out.z);
+    this.player.facing = Number.isFinite(out.facing) ? out.facing : 0;
+    this.player.group.rotation.y = this.player.facing;
+    this.cameraYaw = Number.isFinite(out.cameraYaw) ? out.cameraYaw : Math.PI;
+    this.focus = null;
+    this.lastPrompt = null;
+    this.ui.setPrompt(null);
+    if (!silent) {
+      this.ui.notify('Você saiu da escola.', '');
+      this.save();
+    }
+  }
+
+  eatSchoolFood() {
+    const st = this.state;
+    st.needs.hunger = clamp(st.needs.hunger + 35, 0, 100);
+    st.needs.thirst = clamp(st.needs.thirst + 20, 0, 100);
+    st.needs.energy = clamp(st.needs.energy + 5, 0, 100);
+    addItem(st.inventory, 'sanduiche', 1);
+    this.ui.notify('Você pegou comida grátis no refeitório (+fome/sede).', 'good');
+    this.syncHud(true);
+  }
+
+  ringSchoolBell(manual = false) {
+    // toca sino (WebAudio simples) e mostra aviso
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) {
+        const ctx = this._audioCtx || new Ctx();
+        this._audioCtx = ctx;
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+        const now = ctx.currentTime;
+        for (let i = 0; i < 3; i++) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, now + i * 0.35);
+          gain.gain.setValueAtTime(0.0001, now + i * 0.35);
+          gain.gain.exponentialRampToValueAtTime(0.18, now + i * 0.35 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.35 + 0.28);
+          osc.connect(gain).connect(ctx.destination);
+          osc.start(now + i * 0.35);
+          osc.stop(now + i * 0.35 + 0.3);
+        }
+      }
+    } catch (_) {}
+    if (manual) {
+      const t = formatClock(this.state?.time || 0);
+      this.ui.notify(`🔔 Sino da escola (${t}). Recreio: 09:00 e 10:00. Aulas terminam 11:30.`, 'good');
     }
   }
 
@@ -2062,11 +2192,13 @@ export class Game {
         ? this.jail.colliders
         : this.inPolice
           ? this.policeInterior.colliders
-          : this.inside
-            ? this.interior.colliders
-            : this.city.colliders;
+          : this.inSchool
+            ? this.schoolInterior.colliders
+            : this.inside
+              ? this.interior.colliders
+              : this.city.colliders;
       this.player.update(dt, controls, this.cameraYaw, colliders);
-      if (!this.inside && !this.jailed && !this.inPolice) {
+      if (!this.inside && !this.jailed && !this.inPolice && !this.inSchool) {
         // limites do mundo
         this.player.position.x = clamp(this.player.position.x, this.city.bounds.minX, this.city.bounds.maxX);
         this.player.position.z = clamp(this.player.position.z, this.city.bounds.minZ, this.city.bounds.maxZ);
@@ -2161,6 +2293,26 @@ export class Game {
       if (policeLabel !== this.lastPrompt) {
         this.ui.setPrompt(policeLabel);
         this.lastPrompt = policeLabel;
+      }
+      return;
+    }
+
+    if (this.inSchool) {
+      for (const it of this.schoolInterior.interactables) {
+        const d = Math.hypot(it.x - this.player.position.x, it.z - this.player.position.z);
+        if (d < it.radius) {
+          const score = d / it.radius - 0.18;
+          if (score < bestScore) {
+            bestScore = score;
+            best = { type: 'item', item: it, label: it.label };
+          }
+        }
+      }
+      this.focus = best;
+      const schoolLabel = best ? best.label : null;
+      if (schoolLabel !== this.lastPrompt) {
+        this.ui.setPrompt(schoolLabel);
+        this.lastPrompt = schoolLabel;
       }
       return;
     }
