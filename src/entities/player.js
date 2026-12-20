@@ -11,10 +11,10 @@ const WATER_X_START = 206;   // a partir daqui já é mar
 const WATER_X_DEEP = 300;    // além do limite do mundo (o clamp do jogo cuida)
 const WATER_SURFACE_Y = 0.02;
 const SWIM_FLOAT_Y = -0.55;  // posição do personagem relativa à superfície (corpo submerso)
-// Mirante do Pão de Açúcar: plataforma sobre a água, mas caminhável (não nada aqui).
-const MIRANTE_X = 248;
-const MIRANTE_Z = -150;
-const MIRANTE_HALF = 9;
+// Área do cume do Pão de Açúcar (plataforma alta, não nada aqui).
+const PAO_SUMMIT_X = 330;
+const PAO_SUMMIT_Z = -210;
+const PAO_SUMMIT_HALF = 14;
 
 export class Player {
   constructor(scene, spawn, appearance = {}) {
@@ -198,10 +198,10 @@ export class Player {
       return;
     }
 
-    // Detecta água: só na praia (fora de interiores o floorY do interior é bem abaixo).
-    const onStreetLevel = this.floorY > -1;
-    const onMirante = Math.abs(this.position.x - MIRANTE_X) < MIRANTE_HALF && Math.abs(this.position.z - MIRANTE_Z) < MIRANTE_HALF;
-    const waterZone = onStreetLevel && !onMirante && this.position.x > WATER_X_START && this.position.x < WATER_X_DEEP;
+    // Detecta água: só na praia, no nível da rua (não em interiores nem no cume do Pão de Açúcar).
+    const onStreetLevel = this.floorY > -1 && this.floorY < 5;
+    const onPaoSummit = Math.abs(this.position.x - PAO_SUMMIT_X) < PAO_SUMMIT_HALF && Math.abs(this.position.z - PAO_SUMMIT_Z) < PAO_SUMMIT_HALF;
+    const waterZone = onStreetLevel && !onPaoSummit && this.position.x > WATER_X_START && this.position.x < WATER_X_DEEP;
     this.inWater = waterZone;
 
     const forward = new THREE.Vector3(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw));

@@ -39,7 +39,7 @@ export function buildCity(scene) {
     bikeSpawn: { x: 3.4, z: 16.9, rot: 1.35 },
     carSpawn: { x: 18, z: 27.1, rot: Math.PI / 2 },
     apartment: { minX: -6, maxX: 6, minZ: 6, maxZ: 14, doorX: 0, doorZ: 14 },
-    bounds: { minX: -178, maxX: 260, minZ: -178, maxZ: 178 },
+    bounds: { minX: -178, maxX: 345, minZ: -230, maxZ: 178 },
   };
 
   // ---------- materiais compartilhados ----------
@@ -550,7 +550,7 @@ export function buildCity(scene) {
     city.mapBlocks.push({ x, z, type: 'bus-icon' });
   }
 
-  function cableStation(stop) {
+  function cableStation(stop, baseY = 0) {
     const { x, z } = stop;
     const g = new THREE.Group();
     const metal = new THREE.MeshStandardMaterial({ color: 0x5a646a, roughness: 0.45, metalness: 0.6 });
@@ -590,12 +590,12 @@ export function buildCity(scene) {
     sign.position.set(0, 3.55, 0);
     g.add(sign);
 
-    g.position.set(x, 0, z);
+    g.position.set(x, baseY, z);
     g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
     scene.add(g);
 
-    addCollider(x - 1.6, z, 0.25, 0.25, 0, 3.2);
-    addCollider(x + 1.6, z, 0.25, 0.25, 0, 3.2);
+    addCollider(x - 1.6, z, 0.25, 0.25, baseY, baseY + 3.2);
+    addCollider(x + 1.6, z, 0.25, 0.25, baseY, baseY + 3.2);
 
     addInteractable('cable', `Bondinho · ${stop.name}`, x, z + 1.6, 3.2, { stationId: stop.id });
     city.mapBlocks.push({ x, z, type: 'cable-icon' });
@@ -1904,23 +1904,27 @@ export function buildCity(scene) {
     urca.position.set(285, -2, -168);
     scene.add(urca);
 
-    // Pão de Açúcar (maior, clássico formato de pão)
+    // Pão de Açúcar (maior, clássico formato de pão) com topo plano para o bondinho
     const pao = new THREE.Group();
     const base = new THREE.Mesh(new THREE.SphereGeometry(55, 12, 9, 0, Math.PI * 2, 0, Math.PI / 2), rockDark);
-    base.scale.set(1.05, 0.85, 1);
+    base.scale.set(1.05, 0.7, 1);
     pao.add(base);
-    const mid = new THREE.Mesh(new THREE.SphereGeometry(46, 12, 10, 0, Math.PI * 2, 0, Math.PI / 2), rockMat);
-    mid.position.y = 18;
-    mid.scale.set(0.98, 1.05, 0.98);
+    const mid = new THREE.Mesh(new THREE.SphereGeometry(44, 12, 10, 0, Math.PI * 2, 0, Math.PI / 2), rockMat);
+    mid.position.y = 12;
+    mid.scale.set(1, 0.95, 1);
     pao.add(mid);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(38, 12, 10, 0, Math.PI * 2, 0, Math.PI * 1.85), rockLight);
-    dome.position.y = 34;
-    dome.scale.set(0.95, 1.15, 0.95);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(34, 12, 10, 0, Math.PI * 2, 0, Math.PI / 2), rockLight);
+    dome.position.y = 24;
+    dome.scale.set(0.95, 0.85, 0.95);
     pao.add(dome);
+    // topo achatado (onde fica a estação) - alinhado à plataforma (topo em y=30 mundo)
+    const summitCap = new THREE.Mesh(new THREE.CylinderGeometry(16, 22, 4, 12), new THREE.MeshStandardMaterial({ color: 0x7e8a80, roughness: 0.98 }));
+    summitCap.position.y = 30;
+    pao.add(summitCap);
     // face rochosa mais clara
-    const face = new THREE.Mesh(new THREE.SphereGeometry(30, 10, 8, Math.PI * 0.1, Math.PI * 0.8, 0.2, Math.PI * 0.7), new THREE.MeshStandardMaterial({ color: 0x98a39a, roughness: 1 }));
-    face.position.set(-10, 28, 12);
-    face.scale.set(1, 1.3, 0.8);
+    const face = new THREE.Mesh(new THREE.SphereGeometry(28, 10, 8, Math.PI * 0.1, Math.PI * 0.8, 0.2, Math.PI * 0.7), new THREE.MeshStandardMaterial({ color: 0x98a39a, roughness: 1 }));
+    face.position.set(-10, 20, 12);
+    face.scale.set(1, 1.2, 0.8);
     pao.add(face);
     // vegetação na base
     for (let i = 0; i < 10; i++) {
@@ -1934,7 +1938,7 @@ export function buildCity(scene) {
     pao.position.set(330, -2, -210);
     scene.add(pao);
 
-    // Estação no Morro da Urca + bondinho (teleférico)
+    // Estação no Morro da Urca (decorativa) + bondinho (teleférico)
     const station = new THREE.Mesh(new THREE.BoxGeometry(10, 4, 8), new THREE.MeshStandardMaterial({ color: 0xe8dcc8, roughness: 0.8 }));
     station.position.set(285, 25, -168);
     scene.add(station);
@@ -1942,26 +1946,19 @@ export function buildCity(scene) {
     stationRoof.position.set(285, 27.3, -168);
     scene.add(stationRoof);
 
-    const topStation = new THREE.Mesh(new THREE.BoxGeometry(8, 3.5, 7), new THREE.MeshStandardMaterial({ color: 0xe8dcc8, roughness: 0.8 }));
-    topStation.position.set(330, 92, -210);
-    scene.add(topStation);
-    const topRoof = new THREE.Mesh(new THREE.BoxGeometry(9, 0.5, 8), new THREE.MeshStandardMaterial({ color: 0xb44a3c, roughness: 0.7 }));
-    topRoof.position.set(330, 94, -210);
-    scene.add(topRoof);
-
-    // Cabos do bondinho (Urca -> Pão de Açúcar)
-    const cableA = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 86, 6), cableMat);
-    cableA.position.set(307.5, 59.5, -189);
-    cableA.rotation.z = -0.67;
+    // Cabos do bondinho (Urca -> topo do Pão de Açúcar)
+    const cableA = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 76, 6), cableMat);
+    cableA.position.set(307.5, 29, -189);
+    cableA.rotation.z = -0.2;
     cableA.rotation.y = 0.84;
     scene.add(cableA);
-    const cableB = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 86, 6), cableMat);
-    cableB.position.set(307.5, 58, -189);
-    cableB.rotation.z = -0.67;
+    const cableB = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 76, 6), cableMat);
+    cableB.position.set(307.5, 27.8, -189);
+    cableB.rotation.z = -0.2;
     cableB.rotation.y = 0.84;
     scene.add(cableB);
 
-    // Cabine do bondinho
+    // Cabine do bondinho (a meio caminho)
     const cabin = new THREE.Group();
     const cabinBody = new THREE.Mesh(new THREE.BoxGeometry(5, 2.6, 3.2), cabinMat);
     cabinBody.position.y = 0;
@@ -1978,7 +1975,7 @@ export function buildCity(scene) {
     const arm = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.25, 0.8), cableMat);
     arm.position.y = 3.6;
     cabin.add(arm);
-    cabin.position.set(304, 56.5, -186);
+    cabin.position.set(304, 28, -186);
     cabin.rotation.y = 0.84;
     scene.add(cabin);
 
@@ -2000,71 +1997,85 @@ export function buildCity(scene) {
   // =========================================================
   for (const stop of BUS_STOPS) busStop(stop);
 
-  // ---------- bondinho (estações + plataforma no Pão de Açúcar) ----------
-  // Plataforma/mirante no Pão de Açúcar (sobre a água, acessível via bondinho)
-  const miranteMat = new THREE.MeshStandardMaterial({
-    map: clone(concrete.map, 4, 3),
-    normalMap: clone(concrete.normalMap, 4, 3), normalScale: nScale(0.6),
-    color: 0xcfc8b8, roughness: 0.9,
+  // ---------- bondinho (estações + cume do Pão de Açúcar) ----------
+  const SUMMIT_Y = 30.0; // topo da plataforma no Pão de Açúcar
+  const summitMat = new THREE.MeshStandardMaterial({
+    map: clone(concrete.map, 3, 3),
+    normalMap: clone(concrete.normalMap, 3, 3), normalScale: nScale(0.5),
+    color: 0xd8d1c2, roughness: 0.92,
   });
-  const mirante = new THREE.Mesh(new THREE.BoxGeometry(18, 1.2, 18), miranteMat);
-  mirante.position.set(248, -0.53, -150); // topo em ~0.07 (mesmo nível do chão)
-  mirante.receiveShadow = true;
-  mirante.castShadow = true;
-  scene.add(mirante);
-  const miranteRailMat = new THREE.MeshStandardMaterial({ color: 0x7a4a2e, roughness: 0.75 });
-  for (const [rx, rz, rw, rd] of [[248, -141.2, 18, 0.35], [248, -158.8, 18, 0.35], [239.2, -150, 0.35, 18], [256.8, -150, 0.35, 18]]) {
-    // deixa abertura no lado de embarque (sul)
-    if (rw > rd && rz < -158) continue;
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(rw, 1.0, rd), miranteRailMat);
-    rail.position.set(rx, 0.57, rz);
+  const summit = new THREE.Mesh(new THREE.BoxGeometry(18, 1.2, 18), summitMat);
+  summit.position.set(330, SUMMIT_Y - 0.6, -210); // topo em 30.0
+  summit.receiveShadow = true;
+  summit.castShadow = true;
+  scene.add(summit);
+
+  // corrimãos no cume (fechado para o jogador não cair)
+  const railMat = new THREE.MeshStandardMaterial({ color: 0x7a4a2e, roughness: 0.75 });
+  for (const [rx, rz, rw, rd] of [
+    [330, -201.2, 18, 0.35],  // norte
+    [330, -218.8, 18, 0.35],  // sul
+    [321.2, -210, 0.35, 18],  // oeste
+    [338.8, -210, 0.35, 18],  // leste
+  ]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(rw, 1.1, rd), railMat);
+    rail.position.set(rx, SUMMIT_Y + 0.55, rz);
     rail.castShadow = true;
     rail.receiveShadow = true;
     scene.add(rail);
-    addCollider(rx, rz, rw, rd, 0, 1.5);
+    addCollider(rx, rz, rw, rd, SUMMIT_Y, SUMMIT_Y + 1.6);
   }
-  // apoio da plataforma
-  const pillarMat = new THREE.MeshStandardMaterial({ color: 0x7d766c, roughness: 0.95 });
-  for (const dx of [-7, 7]) {
-    for (const dz of [-7, 7]) {
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.2, 3.2, 8), pillarMat);
-      p.position.set(248 + dx, -2.2, -150 + dz);
-      p.receiveShadow = true;
-      scene.add(p);
-    }
-  }
-  // bandeira no mirante
+
+  // bandeira no cume
   const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 4.5, 8), matDarkMetal);
-  flagPole.position.set(242, 2.3, -145);
+  flagPole.position.set(334, SUMMIT_Y + 2.25, -206);
   scene.add(flagPole);
   const flagCloth = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.1), new THREE.MeshBasicMaterial({ map: flagTexture(), side: THREE.DoubleSide }));
-  flagCloth.position.set(242.9, 3.9, -145);
+  flagCloth.position.set(334.9, SUMMIT_Y + 3.85, -206);
   scene.add(flagCloth);
 
-  // estações
-  for (const stop of CABLE_STATIONS) cableStation(stop);
+  // plaquinha no cume
+  const summitSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.2, 1.1),
+    new THREE.MeshBasicMaterial({ map: signTexture('PÃO DE AÇÚCAR', { bg: '#355a63', fg: '#f4f0e6' }), toneMapped: false })
+  );
+  summitSign.position.set(330, SUMMIT_Y + 2.2, -201.4);
+  scene.add(summitSign);
+  const summitPost = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 6), matDarkMetal);
+  summitPost.position.set(330, SUMMIT_Y + 1.1, -201.4);
+  scene.add(summitPost);
+
+  // estações (praia e mansão no chão, Pão de Açúcar no cume)
+  for (const stop of CABLE_STATIONS) {
+    const baseY = stop.id === 'cable-pao' ? SUMMIT_Y : 0;
+    cableStation(stop, baseY);
+  }
 
   // cabos visuais entre estações (decorativos)
   const cableLineMat = new THREE.MeshStandardMaterial({ color: 0x3a3f44, roughness: 0.4, metalness: 0.7 });
-  function cableLine(a, b, lift = 18) {
-    const ax = a.x, az = a.z, bx = b.x, bz = b.z;
-    const dx = bx - ax, dz = bz - az;
-    const len = Math.hypot(dx, dz);
-    const midY = Math.max(6, lift);
-    // cabo simples reto (duas linhas)
+  function cableLine(a, b, yA = 4, yB = 4) {
+    const dx = b.x - a.x;
+    const dy = yB - yA;
+    const dz = b.z - a.z;
+    const len = Math.hypot(dx, dy, dz);
+    const midX = (a.x + b.x) / 2;
+    const midY = (yA + yB) / 2;
+    const midZ = (a.z + b.z) / 2;
+    const yaw = Math.atan2(dz, dx);
+    const pitch = Math.atan2(dy, Math.hypot(dx, dz));
     for (const off of [-0.18, 0.18]) {
       const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, len, 6), cableLineMat);
-      cable.position.set((ax + bx) / 2, midY, (az + bz) / 2 + off);
-      cable.rotation.z = Math.PI / 2;
-      cable.rotation.y = -Math.atan2(dz, dx);
+      cable.position.set(midX, midY, midZ + off);
+      cable.rotation.z = -Math.PI / 2 + pitch;
+      cable.rotation.y = -yaw;
       scene.add(cable);
     }
   }
   const beachStation = CABLE_STATIONS.find(s => s.id === 'cable-beach');
   const paoStation = CABLE_STATIONS.find(s => s.id === 'cable-pao');
   const mansionStation = CABLE_STATIONS.find(s => s.id === 'cable-mansion');
-  if (beachStation && paoStation) cableLine(beachStation, { x: paoStation.x, z: paoStation.z }, 30);
-  if (paoStation && mansionStation) cableLine(paoStation, { x: mansionStation.x, z: mansionStation.z }, 36);
+  if (beachStation && paoStation) cableLine(beachStation, paoStation, 4.2, SUMMIT_Y + 3.2);
+  if (paoStation && mansionStation) cableLine(paoStation, mansionStation, SUMMIT_Y + 3.2, 4.2);
   trashCan(6.6, 16.8);
   hydrant(-3.2, 16.7);
   tree(-13, 16.5, 1.0);

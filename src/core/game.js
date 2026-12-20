@@ -597,9 +597,10 @@ export class Game {
 
     await wait(650);
 
-    // desembarque em local seguro (fora da água e dos corrimãos do mirante)
-    this.player.floorY = 0.07;
-    this.player.teleport(dest.arrivalX, 0.07, dest.arrivalZ);
+    // desembarque em local seguro (cume do Pão de Açúcar ou chão da cidade)
+    const floorY = Number.isFinite(dest.arrivalY) ? dest.arrivalY : 0.07;
+    this.player.floorY = floorY;
+    this.player.teleport(dest.arrivalX, floorY, dest.arrivalZ);
     this.player.facing = dest.facing;
     this.player.group.rotation.y = dest.facing;
     this.cameraYaw = dest.cameraYaw;
@@ -863,9 +864,13 @@ export class Game {
     this.applyHomeDecor();
     if (this.city.setMansionOwned) this.city.setMansionOwned(this.state.mansion);
 
-    this.player.floorY = 0.07;
+    const px = data.player && Number.isFinite(data.player.x) ? data.player.x : this.city.spawn.x;
+    const pz = data.player && Number.isFinite(data.player.z) ? data.player.z : this.city.spawn.z;
+    const onSummit = Math.abs(px - 330) < 10 && Math.abs(pz - (-210)) < 10;
+    const floorY = onSummit ? 30.07 : 0.07;
+    this.player.floorY = floorY;
     if (data.player && Number.isFinite(data.player.x)) {
-      this.player.teleport(data.player.x, 0.07, data.player.z);
+      this.player.teleport(data.player.x, floorY, data.player.z);
       this.player.facing = Number.isFinite(data.player.facing) ? data.player.facing : 0;
       this.player.group.rotation.y = this.player.facing;
     } else {

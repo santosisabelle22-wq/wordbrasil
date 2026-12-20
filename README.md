@@ -8,9 +8,9 @@ Simulador de vida em mundo aberto inspirado no Brasil. Este repositório contém
 
 ## Bondinho: praia, Pão de Açúcar e mansão (v0.16)
 
-- **Estações funcionais:** embarque no bondinho na **Praia do Sol**, no **mirante do Pão de Açúcar** e no portão da **Mansão Aurora**. Aperte `E` na estação para abrir o painel de destinos.
-- **Viagem real:** passeagem de **R$ 6,00** por trecho, desconto da carteira, tempo passando, tela de transição e desembarque no destino — igual ao ônibus, mas com vista aérea.
-- **Mirante no Pão de Açúcar:** plataforma caminhável sobre o mar com corrimãos, bandeira e a estação do bondinho. O personagem **não nada** enquanto estiver no mirante.
+- **Estações funcionais:** embarque no bondinho na **Praia do Sol**, no **topo do Pão de Açúcar** e no portão da **Mansão Aurora**. Aperte `E` na estação para abrir o painel de destinos.
+- **Viagem real:** passagem de **R$ 6,00** por trecho, desconto da carteira, tempo passando, tela de transição e desembarque no destino — igual ao ônibus, mas com vista aérea.
+- **No topo do Pão de Açúcar:** plataforma caminhável no cume do morro, com corrimãos, bandeira e estação do bondinho. O personagem chega lá de bondinho e pode voltar pelas estações.
 - **Pão de Açúcar no horizonte:** morro arredondado, Morro da Urca, cabos e cabine decorativa aparecem na orla.
 - **Mapa e HUD:** Ícones das estações no minimapa, modal com saldo e atalhos `1`–`3` (ou clique) para viajar.
 
