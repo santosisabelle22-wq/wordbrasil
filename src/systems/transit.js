@@ -112,6 +112,18 @@ export const BUS_STOPS = [
     facing: Math.PI / 2,
     cameraYaw: -Math.PI / 2,
   },
+  {
+    id: 'school',
+    name: 'Escola Municipal',
+    sub: 'Aulas, refeitório e pátio',
+    icon: '🏫',
+    x: -108,
+    z: 121.5,
+    arrivalX: -108,
+    arrivalZ: 119.5,
+    facing: 0,
+    cameraYaw: Math.PI,
+  },
 ];
 
 export function findBusStop(id) {
