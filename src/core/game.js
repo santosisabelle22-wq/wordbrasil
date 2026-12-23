@@ -712,6 +712,9 @@ export class Game {
     this.syncHud(true);
     this.requestLock();
     this.save();
+    // debug rápido
+    const params = new URLSearchParams(location.search);
+    if (params.get('moon') === '1') { this.state.day = 10; this.state.time = 12; this.syncHud(true); this.ui.notify('Debug: dia 10 ativado para testar a nave.', 'warn'); }
 
     if (fromPause) this.ui.notify('Novo jogo iniciado. Boa sorte!', 'good');
     else {
