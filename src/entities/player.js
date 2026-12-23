@@ -6,12 +6,12 @@ import { createHuman } from './human.js';
 const SWING_TIME = 0.42;
 const BLOOD_COLOR = new THREE.Color(0x7a0d10);
 
-// Zona do mar (Praia do Sol). A água visual fica em y ~0.012; a areia sobe até ~0.035.
-const WATER_X_START = 206;   // a partir daqui já é mar
-const WATER_X_DEEP = 300;    // além do limite do mundo (o clamp do jogo cuida)
+// Zona do mar (Praia do Sol). A Ã¡gua visual fica em y ~0.012; a areia sobe atÃ© ~0.035.
+const WATER_X_START = 206;   // a partir daqui jÃ¡ Ã© mar
+const WATER_X_DEEP = 300;    // alÃ©m do limite do mundo (o clamp do jogo cuida)
 const WATER_SURFACE_Y = 0.02;
-const SWIM_FLOAT_Y = -0.55;  // posição do personagem relativa à superfície (corpo submerso)
-// Área do cume do Pão de Açúcar (plataforma alta, não nada aqui).
+const SWIM_FLOAT_Y = -0.55;  // posiÃ§Ã£o do personagem relativa Ã  superfÃ­cie (corpo submerso)
+// Ãrea do cume do PÃ£o de AÃ§Ãºcar (plataforma alta, nÃ£o nada aqui).
 const PAO_SUMMIT_X = 330;
 const PAO_SUMMIT_Z = -210;
 const PAO_SUMMIT_HALF = 14;
@@ -48,12 +48,21 @@ export class Player {
     this.inWater = false;
     this.swimPhase = 0;
 
-    // katana: fica na mão direita e só é usada para pescar (nunca em pessoas)
+    // katana: fica na mÃ£o direita e sÃ³ Ã© usada para pescar (nunca em pessoas)
     this.swordSwing = 0;
     this.swordCooldown = 0;
     this.swordWasSwinging = false;
     this.katana = this.buildKatana();
     this.human.arms[1].add(this.katana);
+
+    // AK-47 (evento alienÃ­gena)
+    this.hasAk47 = false;
+    this.weaponMode = 'katana'; // 'katana' | 'ak47'
+    this.akCooldown = 0;
+    this.akMuzzle = 0;
+    this.ak47 = this.buildAk47();
+    this.ak47.visible = false;
+    this.human.arms[1].add(this.ak47);
   }
 
   buildKatana() {
@@ -117,6 +126,63 @@ export class Player {
     return katana;
   }
 
+  buildAk47() {
+    const g = new THREE.Group();
+    const wood = new THREE.MeshStandardMaterial({ color: 0x7a4a2a, roughness: 0.8 });
+    const metal = new THREE.MeshStandardMaterial({ color: 0x2a2f33, roughness: 0.35, metalness: 0.75 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x1a1d20, roughness: 0.5, metalness: 0.5 });
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.42), metal);
+    body.position.set(0, -0.08, -0.08);
+    g.add(body);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.42, 8), dark);
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(0, -0.06, -0.45);
+    g.add(barrel);
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.14, 0.26), wood);
+    stock.position.set(0, -0.1, 0.2);
+    g.add(stock);
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.16, 0.08), wood);
+    grip.position.set(0, 0.02, 0.02);
+    grip.rotation.x = 0.25;
+    g.add(grip);
+    const mag = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.24, 0.1), metal);
+    mag.position.set(0, 0.06, -0.12);
+    mag.rotation.x = -0.35;
+    g.add(mag);
+    const sight = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.04, 0.02), dark);
+    sight.position.set(0, -0.15, -0.28);
+    g.add(sight);
+
+    // muzzle flash
+    const flash = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 6), new THREE.MeshBasicMaterial({ color: 0xfff2a0, transparent: true, opacity: 0 }));
+    flash.position.set(0, -0.06, -0.7);
+    flash.name = 'muzzle';
+    g.add(flash);
+
+    g.position.set(0, -0.45, -0.05);
+    g.rotation.x = -Math.PI / 2 + 0.2;
+    g.rotation.z = 0.1;
+    g.traverse(m => { if (m.isMesh) { m.castShadow = true; } });
+    return g;
+  }
+
+  setWeaponMode(mode) {
+    if (mode === 'ak47' && !this.hasAk47) return;
+    this.weaponMode = mode;
+    if (this.katana) this.katana.visible = !this.riding && this.weaponMode === 'katana';
+    if (this.ak47) this.ak47.visible = !this.riding && this.weaponMode === 'ak47';
+  }
+
+  shootAk47() {
+    if (!this.hasAk47 || this.weaponMode !== 'ak47' || this.akCooldown > 0 || this.riding) return false;
+    this.akCooldown = 0.12;
+    this.akMuzzle = 0.06;
+    const muzzle = this.ak47?.getObjectByName('muzzle');
+    if (muzzle) muzzle.material.opacity = 1;
+    return true;
+  }
+
   swingKatana() {
     if (this.riding || this.swordCooldown > 0) return false;
     this.swordSwing = SWING_TIME;
@@ -124,7 +190,7 @@ export class Player {
     return true;
   }
 
-  // Deixa a lâmina manchada de sangue por alguns segundos após abater peixe.
+  // Deixa a lÃ¢mina manchada de sangue por alguns segundos apÃ³s abater peixe.
   bloodKatana() {
     this.katanaBlood = 3.0;
   }
@@ -132,22 +198,38 @@ export class Player {
   applySword(dt) {
     const h = this.human;
     const swinging = this.swordSwing > 0;
+    const akMode = this.weaponMode === 'ak47' && this.hasAk47;
 
-    if (swinging) {
+    if (akMode) {
+      // pose de mira
+      h.arms[1].rotation.x = -1.45;
+      h.arms[1].rotation.z = -0.1;
+      h.arms[0].rotation.x = -1.25;
+      h.arms[0].rotation.z = 0.15;
+      h.torso.rotation.y += (0 - h.torso.rotation.y) * Math.min(1, dt * 8);
+      this.swordWasSwinging = false;
+    } else if (swinging) {
       const t = 1 - this.swordSwing / SWING_TIME;
       const arc = Math.sin(Math.min(1, t / 0.8) * Math.PI);
       h.arms[1].rotation.x = -0.35 - arc * 2.15;
       h.arms[1].rotation.z = -0.5 * arc;
       h.torso.rotation.y = -0.32 * arc;
+      this.swordWasSwinging = true;
     } else {
       if (this.swordWasSwinging) h.arms[1].rotation.z = 0;
       h.torso.rotation.y += (0 - h.torso.rotation.y) * Math.min(1, dt * 8);
+      this.swordWasSwinging = false;
     }
 
-    this.swordWasSwinging = swinging;
-    if (this.katana) this.katana.visible = !this.riding;
+    if (this.katana) this.katana.visible = !this.riding && !akMode;
+    if (this.ak47) this.ak47.visible = !this.riding && akMode;
 
-    // sangue na lâmina: escurece para vermelho e vai secando/limpando
+    // muzzle flash
+    this.akMuzzle = Math.max(0, (this.akMuzzle || 0) - dt);
+    const muzzle = this.ak47?.getObjectByName('muzzle');
+    if (muzzle && muzzle.material) muzzle.material.opacity = this.akMuzzle > 0 ? 1 : 0;
+
+    // sangue na lamina
     if (this.bladeMats) {
       if (this.katanaBlood > 0) this.katanaBlood = Math.max(0, this.katanaBlood - dt);
       const k = Math.min(1, this.katanaBlood / 3);
@@ -156,7 +238,6 @@ export class Player {
       }
     }
   }
-
   jump() {
     if (this.onGround && !this.riding) {
       this.vy = CONFIG.player.jump;
@@ -191,6 +272,7 @@ export class Player {
   update(dt, controls, cameraYaw, colliders) {
     this.swordCooldown = Math.max(0, this.swordCooldown - dt);
     this.swordSwing = Math.max(0, this.swordSwing - dt);
+    this.akCooldown = Math.max(0, (this.akCooldown || 0) - dt);
 
     if (this.riding) {
       this.animate(dt, 0, true);
@@ -198,7 +280,7 @@ export class Player {
       return;
     }
 
-    // Detecta água: só na praia, no nível da rua (não em interiores nem no cume do Pão de Açúcar).
+    // Detecta Ã¡gua: sÃ³ na praia, no nÃ­vel da rua (nÃ£o em interiores nem no cume do PÃ£o de AÃ§Ãºcar).
     const onStreetLevel = this.floorY > -1 && this.floorY < 5;
     const onPaoSummit = Math.abs(this.position.x - PAO_SUMMIT_X) < PAO_SUMMIT_HALF && Math.abs(this.position.z - PAO_SUMMIT_Z) < PAO_SUMMIT_HALF;
     const waterZone = onStreetLevel && !onPaoSummit && this.position.x > WATER_X_START && this.position.x < WATER_X_DEEP;
@@ -214,7 +296,7 @@ export class Player {
     if (moving) wish.normalize();
 
     if (waterZone) {
-      // Nadar: movimento mais lento, flutuando na superfície.
+      // Nadar: movimento mais lento, flutuando na superfÃ­cie.
       const swimSpeed = (controls.run ? 2.6 : 1.7) * this.speedFactor;
       const targetX = wish.x * swimSpeed;
       const targetZ = wish.z * swimSpeed;
@@ -227,7 +309,7 @@ export class Player {
 
       moveWithCollision(this.position, this.velocity.x * dt, this.velocity.z * dt, colliders, this.radius, this.height);
 
-      // flutuação suave até a altura de nado
+      // flutuaÃ§Ã£o suave atÃ© a altura de nado
       const targetY = WATER_SURFACE_Y + SWIM_FLOAT_Y;
       this.position.y += (targetY - this.position.y) * Math.min(1, dt * 3.5);
       this.vy = 0;
@@ -247,7 +329,7 @@ export class Player {
 
       moveWithCollision(this.position, this.velocity.x * dt, this.velocity.z * dt, colliders, this.radius, this.height);
 
-      // gravidade / pulo (piso dinâmico: rua ou interior)
+      // gravidade / pulo (piso dinÃ¢mico: rua ou interior)
       this.vy -= CONFIG.player.gravity * dt;
       this.position.y += this.vy * dt;
       if (this.position.y <= this.floorY) {
@@ -258,7 +340,7 @@ export class Player {
       this.swimming = false;
     }
 
-    // orientação
+    // orientaÃ§Ã£o
     const speed = Math.hypot(this.velocity.x, this.velocity.z);
     if (speed > 0.25) {
       const target = Math.atan2(this.velocity.x, this.velocity.z);
@@ -292,7 +374,7 @@ export class Player {
       const kick = Math.sin(this.swimPhase * 1.6);
       const moving = clamp(speed / 1.6, 0, 1);
       const idle = 1 - moving;
-      // afunda o corpo para ficar parcialmente submerso (pés abaixo do chão)
+      // afunda o corpo para ficar parcialmente submerso (pÃ©s abaixo do chÃ£o)
       const sink = 0.78;
       h.torso.rotation.x = 0.55 + moving * 0.25;
       h.torso.position.y = 1.18 - sink;
@@ -304,7 +386,7 @@ export class Player {
       h.legs[1].position.y = 0.92 - sink;
       h.arms[0].position.y = 1.32 - sink;
       h.arms[1].position.y = 1.32 - sink;
-      // braços alternando braçada
+      // braÃ§os alternando braÃ§ada
       h.arms[0].rotation.x = -1.1 + stroke * 0.75 * (0.5 + moving * 0.5);
       h.arms[1].rotation.x = -1.1 - stroke * 0.75 * (0.5 + moving * 0.5);
       h.arms[0].rotation.z = 0.25 + idle * 0.15;
@@ -315,7 +397,7 @@ export class Player {
       return;
     }
 
-    // restaura posições caso tenha saído da água
+    // restaura posiÃ§Ãµes caso tenha saÃ­do da Ã¡gua
     if (h.head.position.y < 1.5) {
       h.torso.position.y = 1.18;
       h.head.position.y = 1.62;
@@ -362,3 +444,4 @@ export class Player {
     }
   }
 }
+

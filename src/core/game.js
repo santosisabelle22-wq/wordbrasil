@@ -11,6 +11,7 @@ import { buildJail } from '../world/jail.js';
 import { buildPoliceInterior } from '../world/policeInterior.js';
 import { buildSchoolInterior } from '../world/schoolInterior.js';
 import { buildFish } from '../world/fish.js';
+import { spawnAliens } from '../entities/alien.js';
 import { BUS_STOPS, BUS_FARE, findBusStop, CABLE_STATIONS, CABLE_FARE, findCableStation } from '../systems/transit.js';
 import { Player } from '../entities/player.js';
 import { NPC } from '../entities/npc.js';
@@ -93,6 +94,13 @@ export class Game {
     this.phoneTab = 'bank';
     this.shopKind = 'market';
     this.shopItems = SHOP_ITEMS;
+
+    // Evento alien (noite 5)
+    this.aliens = [];
+    this.alienEventNight = 5;
+    this.alienEventTriggered = false;
+    this.playerHp = 100;
+    this.bulletLines = [];
   }
 
   async init() {
@@ -331,6 +339,11 @@ export class Game {
 
       if (e.code === 'KeyE' && !e.repeat) this.onInteract();
       if (e.code === 'KeyF' && !e.repeat) this.swingKatana();
+      if (e.code === 'KeyQ' && !e.repeat && this.player?.hasAk47) {
+        const next = this.player.weaponMode === 'ak47' ? 'katana' : 'ak47';
+        this.player.setWeaponMode(next);
+        this.ui?.toast?.(next === 'ak47' ? 'AK-47 equipada' : 'Katana equipada');
+      }
       if (e.code === 'Escape' && !e.repeat) this.onEscape();
       if (e.code === 'Space' && !e.repeat) {
         if (this.canPlay() && !this.riding && !this.driving) this.player.jump();
@@ -387,6 +400,10 @@ export class Game {
       this.lastMouseX = e.clientX;
       this.lastMouseY = e.clientY;
       if (document.pointerLockElement !== this.canvas) this.requestLock();
+      // clique esquerdo atira com AK-47 (evento alien)
+      if (e.button === 0 && this.player?.hasAk47 && this.player.weaponMode === 'ak47') {
+        this.shootAk47();
+      }
     });
 
     window.addEventListener('mouseup', () => { this.dragging = false; });
@@ -649,6 +666,11 @@ export class Game {
     this.resetJail();
     this.katanaHitTimer = null;
     if (this.fish) this.fish.reset();
+    this.clearAliens();
+    this.alienEventTriggered = false;
+    this.playerHp = 100;
+    this.player.hasAk47 = false;
+    this.player.setWeaponMode('katana');
     this.player.floorY = 0.07;
     this.player.teleport(this.city.spawn.x, this.city.spawn.y, this.city.spawn.z);
     this.player.facing = 0;
@@ -866,6 +888,10 @@ export class Game {
     this.schoolInterior.close();
     this.jail.close();
     this.resetJail();
+    this.clearAliens();
+    this.alienEventTriggered = false;
+    this.playerHp = 100;
+    if (this.player) { this.player.hasAk47 = false; this.player.setWeaponMode('katana'); }
 
     this.state = this.sanitizeState(data);
     this.applyCharacter(this.state.character);
@@ -1111,6 +1137,23 @@ export class Game {
     this.ui.setNeeds(this.state.needs);
     this.ui.setWanted(this.state.wanted || 0);
     if (this.ui.setFish) this.ui.setFish(this.state.fishCaught || 0);
+    this.updateAlienHud();
+  }
+
+  updateAlienHud() {
+    if (!this.alienEventTriggered) {
+      if (this._alienHud) this._alienHud.style.display = 'none';
+      return;
+    }
+    if (!this._alienHud) {
+      const el = document.createElement('div');
+      el.style.cssText = 'position:fixed;right:16px;bottom:120px;z-index:60;padding:10px 14px;border-radius:10px;background:rgba(20,10,10,.72);color:#fff;font:700 14px/1.3 Arial;backdrop-filter:blur(4px);border:1px solid rgba(255,120,120,.35);';
+      document.body.appendChild(el);
+      this._alienHud = el;
+    }
+    const alive = (this.aliens || []).filter(a => !a.dead).length;
+    this._alienHud.style.display = 'block';
+    this._alienHud.innerHTML = `👽 Invasão Alien<br>HP: ${Math.max(1, Math.round(this.playerHp || 100))} (você não morre)<br>Aliens vivos: ${alive}<br><span style="font-weight:400;font-size:12px">Clique/F = atirar AK-47</span>`;
   }
 
   openShop(kind = 'market') {
@@ -1626,8 +1669,128 @@ export class Game {
     }
   }
 
+  // ---------- evento alienígena (noite 5) ----------
+  clearAliens() {
+    if (this.aliens) {
+      for (const a of this.aliens) a.dispose?.();
+    }
+    this.aliens = [];
+    if (this.bulletLines) {
+      for (const b of this.bulletLines) { this.scene.remove(b); b.geometry?.dispose?.(); b.material?.dispose?.(); }
+    }
+    this.bulletLines = [];
+  }
+
+  maybeTriggerAlienEvent() {
+    if (this.alienEventTriggered) return;
+    const st = this.state;
+    if (!st) return;
+    const isNight = st.time >= 20 || st.time < 5;
+    if (st.day >= this.alienEventNight && isNight) {
+      this.triggerAlienEvent();
+    }
+  }
+
+  triggerAlienEvent() {
+    this.alienEventTriggered = true;
+    this.playerHp = 100;
+    this.player.hasAk47 = true;
+    this.player.setWeaponMode('ak47');
+    const origin = this.player?.position ? { x: this.player.position.x, z: this.player.position.z } : { x: -10, z: 14 };
+    this.aliens = spawnAliens(this.scene, origin, 7);
+    this.ui?.notify('👽 Noite 5: alienígenas invadiram o bairro! Você ganhou uma AK-47. Atire neles (clique).', 'bad');
+    this.ui?.toast?.('AK-47 equipada! Clique para atirar.');
+    this.syncHud(true);
+  }
+
+  shootAk47() {
+    if (!this.canPlay() || !this.player?.hasAk47 || this.player.weaponMode !== 'ak47') return;
+    if (this.driving || this.riding) return;
+    if (!this.player.shootAk47()) return;
+
+    const origin = new THREE.Vector3(this.player.position.x, this.player.position.y + 1.25, this.player.position.z);
+    const yaw = this.cameraYaw;
+    const pitch = this.cameraPitch || 0;
+    const dir = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)).normalize();
+    const end = origin.clone().addScaledVector(dir, 60);
+
+    const geo = new THREE.BufferGeometry().setFromPoints([origin, end]);
+    const mat = new THREE.LineBasicMaterial({ color: 0xfff2a0, transparent: true, opacity: 0.9 });
+    const line = new THREE.Line(geo, mat);
+    line.userData.life = 0.05;
+    this.scene.add(line);
+    this.bulletLines.push(line);
+
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) {
+        const ctx = this._audioCtx || new Ctx();
+        this._audioCtx = ctx;
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'square'; o.frequency.setValueAtTime(120, ctx.currentTime);
+        g.gain.setValueAtTime(0.08, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.08);
+        o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.09);
+      }
+    } catch (_) {}
+
+    let hit = null;
+    let hitDist = Infinity;
+    for (const a of this.aliens) {
+      if (!a || a.dead) continue;
+      const ax = a.position.x - origin.x;
+      const az = a.position.z - origin.z;
+      const t = ax * dir.x + az * dir.z;
+      if (t < 0 || t > 60) continue;
+      const cx = origin.x + dir.x * t;
+      const cz = origin.z + dir.z * t;
+      const d = Math.hypot(a.position.x - cx, a.position.z - cz);
+      if (d < 0.7 && t < hitDist) { hit = a; hitDist = t; }
+    }
+    if (hit) {
+      const killed = hit.takeDamage(1);
+      if (killed) this.ui?.notify('💥 Alien abatido! Sangue no chão.', 'good');
+    }
+  }
+
+  updateAliens(dt) {
+    if (!this.aliens || !this.aliens.length) return;
+    const p = this.player?.position;
+    if (!p) return;
+    for (const a of this.aliens) {
+      a.update(dt, p);
+      if (a.dead) continue;
+      const d = Math.hypot(a.position.x - p.x, a.position.z - p.z);
+      if (d < 1.3 && a.canAttack()) {
+        a.didAttack();
+        this.playerHp = Math.max(1, (this.playerHp || 100) - 8); // não morre
+        this.ui?.notify('👽 Um alien te atacou! (-8 HP)', 'bad');
+        this.syncHud(true);
+      }
+    }
+    // limpa mortos antigos
+    this.aliens = this.aliens.filter(a => !(a.dead && a.deathT > 18 && a.bloodParts.length === 0));
+  }
+
+  updateBullets(dt) {
+    if (!this.bulletLines) return;
+    for (let i = this.bulletLines.length - 1; i >= 0; i--) {
+      const b = this.bulletLines[i];
+      b.userData.life -= dt;
+      b.material.opacity = Math.max(0, b.userData.life / 0.05);
+      if (b.userData.life <= 0) { this.scene.remove(b); b.geometry.dispose(); b.material.dispose(); this.bulletLines.splice(i,1); }
+    }
+  }
+
   swingKatana() {
     if (!this.canPlay() || this.riding || this.driving || this.inside || this.inPolice || this.inSchool || this.jailed) return;
+    // se estiver com AK equipada, clique esquerdo atira; F continua katana só quando katana selecionada
+    if (this.player.weaponMode === 'ak47' && this.player.hasAk47) {
+      this.shootAk47();
+      return;
+    }
     if (!this.player.swingKatana()) return;
     this.katanaHitTimer = 0.16;
   }
@@ -2056,6 +2219,11 @@ export class Game {
     this.env.update(this.state.time, this.sky.nightFactor, this.weather.intensity, this.sky.sunDir, this.sky.sun.color);
     this.updateWeatherLook(dt);
     if (this.fx) this.fx.tick(dt);
+
+    // evento alienígena
+    this.maybeTriggerAlienEvent();
+    this.updateAliens(dt);
+    this.updateBullets(dt);
 
     const night = this.sky.nightFactor;
     if (Math.abs(night - this.lastNight) > 0.01) {
