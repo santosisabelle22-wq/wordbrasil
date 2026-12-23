@@ -333,11 +333,12 @@ export class UI {
       btn.type = 'button';
       btn.className = 'shop-item bus-item';
       btn.dataset.index = idx;
+      const keyLabel = idx < 9 ? String(idx + 1) : '0';
       btn.innerHTML = `
         <span class="si-ico">${stop.icon}</span>
         <span class="si-info"><b>${esc(stop.name)}</b><span>${here ? 'Você está aqui' : esc(stop.sub)}</span></span>
         <span class="si-price">${here ? '—' : `R$ ${BUS_FARE}`}</span>
-        <kbd>${idx + 1}</kbd>
+        <kbd>${keyLabel}</kbd>
       `;
       btn.addEventListener('click', () => this.busCallback?.(idx));
       this.busStopsEl.appendChild(btn);

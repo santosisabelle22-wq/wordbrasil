@@ -339,8 +339,9 @@ export class Game {
         const idx = Number(e.code.slice(5)) - 1;
         this.buyItem(idx);
       }
-      if (this.ui.busOpen && /^Digit[1-9]$/.test(e.code)) {
-        this.travelBus(Number(e.code.slice(5)) - 1);
+      if (this.ui.busOpen && /^Digit[0-9]$/.test(e.code)) {
+        const n = Number(e.code.slice(5));
+        this.travelBus(n === 0 ? 9 : n - 1);
       }
       if (this.ui.cableOpen && /^Digit[1-9]$/.test(e.code)) {
         this.travelCable(Number(e.code.slice(5)) - 1);
