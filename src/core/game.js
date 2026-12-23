@@ -344,6 +344,10 @@ export class Game {
         this.player.setWeaponMode(next);
         this.ui?.toast?.(next === 'ak47' ? 'AK-47 equipada' : 'Katana equipada');
       }
+      if (e.code === 'F9' && !e.repeat) {
+        this.triggerAlienEvent();
+        this.ui?.notify('Debug: invasão alien iniciada (F9).', 'warn');
+      }
       if (e.code === 'Escape' && !e.repeat) this.onEscape();
       if (e.code === 'Space' && !e.repeat) {
         if (this.canPlay() && !this.riding && !this.driving) this.player.jump();
@@ -1685,8 +1689,10 @@ export class Game {
     if (this.alienEventTriggered) return;
     const st = this.state;
     if (!st) return;
+    const params = new URLSearchParams(location.search);
+    const force = params.get('alien') === '1' || params.get('debugAlien') === '1';
     const isNight = st.time >= 20 || st.time < 5;
-    if (st.day >= this.alienEventNight && isNight) {
+    if (force || (st.day >= this.alienEventNight && isNight)) {
       this.triggerAlienEvent();
     }
   }
