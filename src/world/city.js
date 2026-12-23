@@ -2131,6 +2131,35 @@ export function buildCity(scene) {
     city.mapBlocks.push({ x: sx, z: sz, type: 'school' });
   }
 
+  // =========================================================
+  // NAVE ESPACIAL (missão da lua - dia 10)
+  // =========================================================
+  {
+    const nx = -30, nz = 35;
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 0.18, 20), new THREE.MeshStandardMaterial({ color: 0x6b7075, roughness: 0.8, metalness: 0.2 }));
+    pad.position.set(nx, 0.09, nz);
+    pad.receiveShadow = true; pad.castShadow = true;
+    scene.add(pad);
+    const ship = new THREE.Group();
+    ship.position.set(nx, 0.18, nz);
+    scene.add(ship);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.9, 3.4, 10), new THREE.MeshStandardMaterial({ color: 0xc8d2da, roughness: 0.28, metalness: 0.75 }));
+    body.position.y = 1.9; body.castShadow = true; body.receiveShadow = true; ship.add(body);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(1.25, 2.0, 10), new THREE.MeshStandardMaterial({ color: 0xd45a45, roughness: 0.45, metalness: 0.25 }));
+    nose.position.y = 4.5; nose.castShadow = true; ship.add(nose);
+    for (let i=0;i<4;i++){ const a=i/4*Math.PI*2; const leg=new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.12,2.0,6), new THREE.MeshStandardMaterial({ color: 0x8a9095, roughness:0.35, metalness:0.8 })); leg.position.set(Math.cos(a)*1.7,0.9,Math.sin(a)*1.7); leg.rotation.z=Math.cos(a)*0.45; leg.rotation.x=-Math.sin(a)*0.45; leg.castShadow=true; ship.add(leg); }
+    const win = new THREE.Mesh(new THREE.CircleGeometry(0.42, 16), new THREE.MeshStandardMaterial({ color: 0x8fd8ff, emissive: 0x7fd8ff, emissiveIntensity: 1.6, roughness: 0.15 }));
+    win.position.set(0,2.5,1.2); ship.add(win);
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.6,1.0,10), new THREE.MeshBasicMaterial({ color: 0x7fd8ff, transparent:true, opacity:0.25 }));
+    flame.position.y = -0.1; flame.rotation.x = Math.PI; ship.add(flame);
+    addCollider(nx, nz, 2.4, 2.4, 0, 5.5);
+    addInteractable('spaceship', 'Entrar na nave espacial (missão da Lua - Dia 10)', nx, nz + 2.8, 2.6);
+    const sSign = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 0.7), new THREE.MeshBasicMaterial({ map: signTexture('NAVE ESPACIAL', { bg:'#123a5a', fg:'#eaf7ff' }), toneMapped:false }));
+    sSign.position.set(nx, 0.9, nz + 3.6);
+    scene.add(sSign);
+    city.mapBlocks.push({ x: nx, z: nz, type: 'mansion' }); // reuse icon style on minimap
+  }
+
   // luzes de rua (poucas, com iluminação real)
   const lampSpots = [
     [20.5, 20.5], [-20.5, 20.5], [48, 20.5], [48, -20.5],

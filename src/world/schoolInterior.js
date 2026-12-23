@@ -1,4 +1,4 @@
-﻿import * as THREE from 'three';
+import * as THREE from 'three';
 import { makeAABB } from '../utils.js';
 import { tileMaps, woodMaps, signTexture } from './textures.js';
 
@@ -233,17 +233,57 @@ export function buildSchoolInterior(scene) {
 
   interactables.push({ kind:'schoolPatio', label:'Pátio da escola (recreio 09:00 e 10:00)', x:0, z:patioZ+1.0, radius:2.2 });
 
-  // colisores finais (a partir de localColliders)
-  const colliders = localColliders.map(c => makeAABB(c.cx, c.cz, c.w, c.d, c.minY, c.maxY));
-
-  return {
+  // colisores/interativos em coordenadas de mundo (como a delegacia)
+  const state = {
     group,
-    colliders,
-    interactables,
-    spawn: { x: 0, y: 0.07, z: D/2 - 3.0 },
-    exitSpawn: { x: 0, z: 0 }, // preenchido pelo jogo ao entrar
-    floorY: 0.07,
-    open() { group.visible = true; },
-    close() { group.visible = false; },
+    colliders: [],
+    interactables: [],
+    floorY: SCHOOL_Y + 0.07,
+    active: false,
+    spawn: { x: 0, y: SCHOOL_Y + 0.07, z: D/2 - 3.0 },
   };
+
+  function addWorldInteractable(kind, label, localX, localZ, radius) {
+    state.interactables.push({
+      kind, label,
+      x: group.position.x + localX,
+      z: group.position.z + localZ,
+      radius,
+    });
+  }
+
+  state.open = (worldX, worldZ) => {
+    state.active = true;
+    group.visible = true;
+    group.position.set(worldX, SCHOOL_Y, worldZ);
+
+    state.colliders.length = 0;
+    for (const c of localColliders) {
+      state.colliders.push(makeAABB(
+        group.position.x + c.cx,
+        group.position.z + c.cz,
+        c.w, c.d,
+        SCHOOL_Y + c.minY,
+        SCHOOL_Y + c.maxY
+      ));
+    }
+
+    state.interactables.length = 0;
+    addWorldInteractable('schoolExit', 'Sair da escola', 0, D/2 - 1.8, 2.0);
+    addWorldInteractable('freeFood', 'Pegar comida grátis (refeitório)', 0, (-D/2 + 3.2) - 0.1, 1.8);
+    addWorldInteractable('schoolBell', 'Sino do recreio (toca 09:00 e 10:00)', -W/2 + 2.0, (D/2 - 4.2), 1.8);
+    addWorldInteractable('schoolPatio', 'Pátio da escola (recreio 09:00 e 10:00)', 0, (D/2 - 4.2) + 1.0, 2.2);
+
+    state.spawn.x = group.position.x;
+    state.spawn.z = group.position.z + (D/2 - 3.0);
+    state.spawn.y = SCHOOL_Y + 0.07;
+  };
+
+  state.close = () => {
+    state.active = false;
+    group.visible = false;
+    state.interactables.length = 0;
+  };
+
+  return state;
 }

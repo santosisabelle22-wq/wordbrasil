@@ -27,7 +27,8 @@ export class Alien {
   constructor(scene, pos) {
     this.human = makeAlienHuman();
     this.group = this.human.group;
-    this.group.position.set(pos.x, 0.07, pos.z);
+    this.baseY = Number.isFinite(pos.y) ? pos.y : 0.07;
+    this.group.position.set(pos.x, this.baseY, pos.z);
     // leve brilho alien
     this.group.traverse(m => { if (m.isMesh && m.material) { m.material = m.material.clone(); m.material.emissive = new THREE.Color(0x163a16); m.material.emissiveIntensity = 0.25; } });
     scene.add(this.group);
@@ -57,7 +58,7 @@ export class Alien {
       this._spawnBlood(18, 1.4);
       // deita no chão
       this.group.rotation.x = -Math.PI / 2;
-      this.group.position.y = 0.18;
+      this.group.position.y = this.baseY + 0.11;
       return true;
     }
     return false;
@@ -69,7 +70,7 @@ export class Alien {
     for (let i = 0; i < count; i++) {
       const m = new THREE.Mesh(geo, mat);
       m.position.copy(this.position);
-      m.position.y = 0.8 + Math.random() * 0.6;
+      m.position.y = this.baseY + 0.8 + Math.random() * 0.6;
       m.userData.vel = new THREE.Vector3((Math.random()-0.5)*spread, 0.8 + Math.random()*1.2, (Math.random()-0.5)*spread);
       m.userData.life = 1.2 + Math.random()*0.8;
       this._scene.add(m);
@@ -80,7 +81,7 @@ export class Alien {
     const decalMat = new THREE.MeshBasicMaterial({ color: 0x6d0d10, transparent: true, opacity: 0.75, depthWrite: false });
     const decal = new THREE.Mesh(decalGeo, decalMat);
     decal.rotation.x = -Math.PI / 2;
-    decal.position.set(this.position.x + (Math.random()-0.5)*0.4, 0.03, this.position.z + (Math.random()-0.5)*0.4);
+    decal.position.set(this.position.x + (Math.random()-0.5)*0.4, this.baseY - 0.04, this.position.z + (Math.random()-0.5)*0.4);
     decal.userData.life = 20;
     decal.userData.isDecal = true;
     this._scene.add(decal);
@@ -99,7 +100,8 @@ export class Alien {
       }
       p.userData.vel.y -= 4 * dt;
       p.position.addScaledVector(p.userData.vel, dt);
-      if (p.position.y < 0.03) { p.position.y = 0.03; p.userData.vel.set(0,0,0); }
+      const floor = (this.baseY || 0.07) - 0.04;
+      if (p.position.y < floor) { p.position.y = floor; p.userData.vel.set(0,0,0); }
       if (p.userData.life <= 0) { this._scene.remove(p); p.geometry.dispose(); p.material.dispose(); this.bloodParts.splice(i,1); }
     }
 
@@ -158,10 +160,11 @@ export class Alien {
 
 export function spawnAliens(scene, around, count = 6) {
   const aliens = [];
+  const baseY = Number.isFinite(around.y) ? around.y : 0.07;
   for (let i = 0; i < count; i++) {
     const a = (i / count) * Math.PI * 2;
     const r = 10 + Math.random() * 10;
-    aliens.push(new Alien(scene, { x: around.x + Math.cos(a) * r, z: around.z + Math.sin(a) * r }));
+    aliens.push(new Alien(scene, { x: around.x + Math.cos(a) * r, y: baseY, z: around.z + Math.sin(a) * r }));
   }
   return aliens;
 }

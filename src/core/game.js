@@ -10,6 +10,7 @@ import { buildInterior } from '../world/interior.js';
 import { buildJail } from '../world/jail.js';
 import { buildPoliceInterior } from '../world/policeInterior.js';
 import { buildSchoolInterior } from '../world/schoolInterior.js';
+import { buildMoon } from '../world/moonInterior.js';
 import { buildFish } from '../world/fish.js';
 import { spawnAliens } from '../entities/alien.js';
 import { BUS_STOPS, BUS_FARE, findBusStop, CABLE_STATIONS, CABLE_FARE, findCableStation } from '../systems/transit.js';
@@ -101,6 +102,11 @@ export class Game {
     this.alienEventTriggered = false;
     this.playerHp = 100;
     this.bulletLines = [];
+
+    // Missão da Lua (dia 10)
+    this.onMoon = false;
+    this.moonAliens = [];
+    this.moonMissionStarted = false;
   }
 
   async init() {
@@ -133,6 +139,7 @@ export class Game {
     this.jail = buildJail(this.scene);
     this.policeInterior = buildPoliceInterior(this.scene);
     this.schoolInterior = buildSchoolInterior(this.scene);
+    this.moon = buildMoon(this.scene);
     this.fish = buildFish(this.scene, this.city);
 
     this.player = new Player(this.scene, this.city.spawn);
@@ -295,7 +302,7 @@ export class Game {
   }
 
   isAtHome() {
-    if (!this.state || this.inside || this.inPolice || this.inSchool || this.jailed) return false;
+    if (!this.state || this.inside || this.inPolice || this.inSchool || this.onMoon || this.jailed) return false;
     const p = this.player?.position;
     if (!p) return false;
     const apt = this.city.apartment;
@@ -675,6 +682,10 @@ export class Game {
     this.playerHp = 100;
     this.player.hasAk47 = false;
     this.player.setWeaponMode('katana');
+    this.onMoon = false;
+    this.moonMissionStarted = false;
+    this.moonAliens = [];
+    if (this.moon) this.moon.close();
     this.player.floorY = 0.07;
     this.player.teleport(this.city.spawn.x, this.city.spawn.y, this.city.spawn.z);
     this.player.facing = 0;
@@ -726,7 +737,7 @@ export class Game {
 
   save() {
     if (!this.state) return;
-    const inside = (this.inside || this.inPolice || this.inSchool || this.jailed) && this.lastOutdoor;
+    const inside = (this.inside || this.inPolice || this.inSchool || this.onMoon || this.jailed) && this.lastOutdoor;
     let pos = inside ? this.lastOutdoor : this.player.position;
     let facing = inside ? this.lastOutdoor.facing : this.player.facing;
     if (!inside && this.driving && this.car) {
@@ -895,6 +906,10 @@ export class Game {
     this.clearAliens();
     this.alienEventTriggered = false;
     this.playerHp = 100;
+    this.onMoon = false;
+    this.moonMissionStarted = false;
+    this.moonAliens = [];
+    if (this.moon) this.moon.close();
     if (this.player) { this.player.hasAk47 = false; this.player.setWeaponMode('katana'); }
 
     this.state = this.sanitizeState(data);
@@ -1653,6 +1668,8 @@ export class Game {
       case 'freeFood': this.eatSchoolFood(); break;
       case 'schoolBell': this.ringSchoolBell(true); break;
       case 'schoolPatio': this.ui.notify('Pátio da escola: recreio às 09:00 e 10:00. Aulas terminam às 11:30.', 'good'); break;
+      case 'spaceship': this.enterMoonMission(); break;
+      case 'moonReturn': this.exitMoon(); break;
       case 'job': this.startJob(item.jobId); break;
       case 'restaurant': this.buyMeal(); break;
       case 'cinema': this.watchMovie(); break;
@@ -1791,7 +1808,7 @@ export class Game {
   }
 
   swingKatana() {
-    if (!this.canPlay() || this.riding || this.driving || this.inside || this.inPolice || this.inSchool || this.jailed) return;
+    if (!this.canPlay() || this.riding || this.driving || this.inside || this.inPolice || this.inSchool || this.onMoon || this.jailed) return;
     // se estiver com AK equipada, clique esquerdo atira; F continua katana só quando katana selecionada
     if (this.player.weaponMode === 'ak47' && this.player.hasAk47) {
       this.shootAk47();
@@ -2022,6 +2039,66 @@ export class Game {
     addItem(st.inventory, 'sanduiche', 1);
     this.ui.notify('Você pegou comida grátis no refeitório (+fome/sede).', 'good');
     this.syncHud(true);
+  }
+
+  // ---------- missão da lua (dia 10) ----------
+  enterMoonMission() {
+    if (this.onMoon || !this.moon) return;
+    const day = this.state?.day || 1;
+    if (day < 10) {
+      this.ui?.notify(`A nave só libera no dia 10. Hoje é dia ${day}.`, 'warn');
+      return;
+    }
+    this.lastOutdoor = {
+      x: this.player.position.x,
+      z: this.player.position.z,
+      facing: this.player.facing,
+      cameraYaw: this.cameraYaw,
+    };
+    this.onMoon = true;
+    this.moon.open();
+    this.player.floorY = this.moon.floorY;
+    this.player.teleport(this.moon.spawn.x, this.moon.floorY, this.moon.spawn.z);
+    this.player.facing = Math.PI;
+    this.player.group.rotation.y = Math.PI;
+    this.cameraYaw = Math.PI;
+    this.focus = null;
+    this.lastPrompt = null;
+    this.ui?.setPrompt(null);
+
+    // arma + missão
+    this.playerHp = 100;
+    this.player.hasAk47 = true;
+    this.player.setWeaponMode('ak47');
+    this.clearAliens();
+    const baseX = this.moon.group.position.x;
+    const baseZ = this.moon.group.position.z;
+    const baseY = this.moon.floorY;
+    this.aliens = spawnAliens(this.scene, { x: baseX, y: baseY, z: baseZ + 10 }, 8);
+    this.moonMissionStarted = true;
+    this.ui?.notify('🚀 Você chegou na Lua (Dia 10)! Mate os alienígenas com a AK-47.', 'good');
+    this.syncHud(true);
+    this.save();
+  }
+
+  exitMoon() {
+    if (!this.onMoon) return;
+    if (this.moon) this.moon.close();
+    this.onMoon = false;
+    this.clearAliens();
+    const out = this.lastOutdoor || { x: -30, z: 40, facing: 0, cameraYaw: Math.PI };
+    this.lastOutdoor = null;
+    this.player.floorY = 0.07;
+    this.player.teleport(out.x, 0.07, out.z);
+    this.player.facing = Number.isFinite(out.facing) ? out.facing : 0;
+    this.player.group.rotation.y = this.player.facing;
+    this.cameraYaw = Number.isFinite(out.cameraYaw) ? out.cameraYaw : Math.PI;
+    this.focus = null;
+    this.lastPrompt = null;
+    this.ui?.setPrompt(null);
+    this.ui?.notify('Você voltou da Lua para a Terra.', 'good');
+    this.syncHud(true);
+    this.save();
   }
 
   ringSchoolBell(manual = false) {
@@ -2369,11 +2446,13 @@ export class Game {
           ? this.policeInterior.colliders
           : this.inSchool
             ? this.schoolInterior.colliders
-            : this.inside
-              ? this.interior.colliders
-              : this.city.colliders;
+            : this.onMoon
+              ? this.moon.colliders
+              : this.inside
+                ? this.interior.colliders
+                : this.city.colliders;
       this.player.update(dt, controls, this.cameraYaw, colliders);
-      if (!this.inside && !this.jailed && !this.inPolice && !this.inSchool) {
+      if (!this.inside && !this.jailed && !this.inPolice && !this.inSchool && !this.onMoon) {
         // limites do mundo
         this.player.position.x = clamp(this.player.position.x, this.city.bounds.minX, this.city.bounds.maxX);
         this.player.position.z = clamp(this.player.position.z, this.city.bounds.minZ, this.city.bounds.maxZ);
@@ -2488,6 +2567,26 @@ export class Game {
       if (schoolLabel !== this.lastPrompt) {
         this.ui.setPrompt(schoolLabel);
         this.lastPrompt = schoolLabel;
+      }
+      return;
+    }
+
+    if (this.onMoon) {
+      for (const it of this.moon.interactables) {
+        const d = Math.hypot(it.x - this.player.position.x, it.z - this.player.position.z);
+        if (d < it.radius) {
+          const score = d / it.radius - 0.18;
+          if (score < bestScore) {
+            bestScore = score;
+            best = { type: 'item', item: it, label: it.label };
+          }
+        }
+      }
+      this.focus = best;
+      const moonLabel = best ? best.label : null;
+      if (moonLabel !== this.lastPrompt) {
+        this.ui.setPrompt(moonLabel);
+        this.lastPrompt = moonLabel;
       }
       return;
     }
