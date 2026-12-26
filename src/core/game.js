@@ -1706,7 +1706,7 @@ export class Game {
   }
 
   maybeTriggerAlienEvent() {
-    if (this.alienEventTriggered) return;
+    if (this.alienEventTriggered || this.onMoon) return;
     const st = this.state;
     if (!st) return;
     const params = new URLSearchParams(location.search);
@@ -1718,6 +1718,7 @@ export class Game {
   }
 
   triggerAlienEvent() {
+    if (this.onMoon) return;
     this.alienEventTriggered = true;
     this.playerHp = 100;
     this.player.hasAk47 = true;
@@ -1767,17 +1768,28 @@ export class Game {
     for (const a of this.aliens) {
       if (!a || a.dead) continue;
       const ax = a.position.x - origin.x;
+      const ay = (a.position.y + 0.9) - origin.y;
       const az = a.position.z - origin.z;
-      const t = ax * dir.x + az * dir.z;
-      if (t < 0 || t > 60) continue;
+      const t = ax * dir.x + ay * dir.y + az * dir.z;
+      if (t < 0 || t > 70) continue;
       const cx = origin.x + dir.x * t;
+      const cy = origin.y + dir.y * t;
       const cz = origin.z + dir.z * t;
-      const d = Math.hypot(a.position.x - cx, a.position.z - cz);
-      if (d < 0.7 && t < hitDist) { hit = a; hitDist = t; }
+      const d = Math.hypot(a.position.x - cx, (a.position.y + 0.9) - cy, a.position.z - cz);
+      if (d < 1.2 && t < hitDist) { hit = a; hitDist = t; }
     }
     if (hit) {
       const killed = hit.takeDamage(1);
-      if (killed) this.ui?.notify('💥 Alien abatido! Sangue no chão.', 'good');
+      if (killed) {
+        this.ui?.notify('💥 Alien abatido! Sangue no chão.', 'good');
+        const alive = this.aliens.filter(a => !a.dead).length;
+        if (alive === 0) {
+          if (this.onMoon) this.ui?.notify('✅ Missão da Lua concluída! Todos os alienígenas foram eliminados.', 'good');
+          else this.ui?.notify('✅ Todos os alienígenas foram eliminados!', 'good');
+        } else {
+          this.ui?.toast?.(`Aliens restantes: ${alive}`);
+        }
+      }
     }
   }
 
